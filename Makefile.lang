@@ -4,7 +4,7 @@ TEST_CMD = go test ./...
 LINT_CMD = golangci-lint run ./... && ./web/node_modules/.bin/eslint web
 FMT_CMD = golangci-lint fmt ./... && ./web/node_modules/.bin/prettier --write .
 FMT_CHECK_CMD = golangci-lint fmt --diff ./... && ./web/node_modules/.bin/prettier --check .
-SECURITY_CMD = govulncheck ./... && (cd web && npm audit --audit-level=high)
+SECURITY_CMD = go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./... && (cd web && npm audit --audit-level=high)
 BUILD_CMD = go build -o bin/traverser-la-rue ./cmd/traverser-la-rue && $(MAKE) web-build
 CLEAN_CMD = rm -rf bin coverage.out
 

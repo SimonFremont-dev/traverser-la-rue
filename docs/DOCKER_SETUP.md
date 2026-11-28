@@ -220,7 +220,7 @@ SQLITE_PATH=./data/personal.db PORT=8080 ./bin/traverser-la-rue
 
 The Dockerfile uses a **multi-stage build**:
 
-1. **Builder Stage** (`golang:1.23-alpine`)
+1. **Builder Stage** (`golang:1.26-alpine`)
    - Downloads Go dependencies
    - Compiles the application with `CGO_ENABLED=1` (CGO required by mattn/go-sqlite3)
    - Produces a minimal binary
@@ -290,7 +290,7 @@ The backend is designed to be easily extended:
 
 1. **Docker Build Fails**
    - Check Go module dependencies: `go mod tidy`
-   - Verify Go version (1.23 required)
+   - Verify Go version (1.26 required)
    - Check Dockerfile syntax
 
 2. **Database Connection Fails**

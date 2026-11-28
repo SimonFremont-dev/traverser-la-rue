@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM golang:1.23-alpine AS build
+FROM golang:1.26-alpine AS build
 
 # gcc/musl-dev are required for CGO (mattn/go-sqlite3)
 RUN apk add --no-cache gcc musl-dev
