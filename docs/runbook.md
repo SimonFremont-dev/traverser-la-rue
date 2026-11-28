@@ -26,8 +26,8 @@ kubectl rollout undo deployment/traverser-la-rue -n traverser-la-rue-prod
 ## Common issues
 
 | Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| TODO | | |
+| ------- | ------------ | --- |
+| TODO    |              |     |
 
 ## On-call
 

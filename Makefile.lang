@@ -1,11 +1,11 @@
-SETUP_CMD = go mod download
+SETUP_CMD = go mod download && (cd web && npm ci)
 RUN_CMD = go run ./cmd/traverser-la-rue
 TEST_CMD = go test ./...
-LINT_CMD = golangci-lint run ./...
-FMT_CMD = golangci-lint fmt ./...
-FMT_CHECK_CMD = golangci-lint fmt --diff ./...
-SECURITY_CMD = govulncheck ./...
-BUILD_CMD = go build -o bin/traverser-la-rue ./cmd/traverser-la-rue
+LINT_CMD = golangci-lint run ./... && ./web/node_modules/.bin/eslint web
+FMT_CMD = golangci-lint fmt ./... && ./web/node_modules/.bin/prettier --write .
+FMT_CHECK_CMD = golangci-lint fmt --diff ./... && ./web/node_modules/.bin/prettier --check .
+SECURITY_CMD = govulncheck ./... && (cd web && npm audit --audit-level=high)
+BUILD_CMD = go build -o bin/traverser-la-rue ./cmd/traverser-la-rue && $(MAKE) web-build
 CLEAN_CMD = rm -rf bin coverage.out
 
 .PHONY: release lint-report web-build

@@ -8,22 +8,22 @@ implementation. Language- and tool-specific behavior plugs in through the
 
 Protect `main` and require these six status checks:
 
-| # | Gate | CI job | Default implementation |
-|---|------|--------|------------------------|
-| 1 | pre-checks (hygiene) | `pre-checks` | `pre-commit run --all-files` (whitespace, yaml/json, merge conflicts, conventional commits) |
-| 2 | format | `format` | `make fmt-check` (`FMT_CHECK_CMD` per language) |
-| 3 | lint / static analysis | `lint` | `make lint` (`LINT_CMD` per language; go also has `make lint-report` for the info/warning/error health summary) |
-| 4 | security | `security` | gitleaks (secrets, all languages) + `make security` (dependency vulnerabilities, `SECURITY_CMD` per language) |
-| 5 | tests | `test` | `make test` (`TEST_CMD` per language) |
-| 6 | build | `build` | `make build` + `make docker-build` (also validates the Dockerfile) |
+| #   | Gate                   | CI job       | Default implementation                                                                                          |
+| --- | ---------------------- | ------------ | --------------------------------------------------------------------------------------------------------------- |
+| 1   | pre-checks (hygiene)   | `pre-checks` | `pre-commit run --all-files` (whitespace, yaml/json, merge conflicts, conventional commits)                     |
+| 2   | format                 | `format`     | `make fmt-check` (`FMT_CHECK_CMD` per language)                                                                 |
+| 3   | lint / static analysis | `lint`       | `make lint` (`LINT_CMD` per language; go also has `make lint-report` for the info/warning/error health summary) |
+| 4   | security               | `security`   | gitleaks (secrets, all languages) + `make security` (dependency vulnerabilities, `SECURITY_CMD` per language)   |
+| 5   | tests                  | `test`       | `make test` (`TEST_CMD` per language)                                                                           |
+| 6   | build                  | `build`      | `make build` + `make docker-build` (also validates the Dockerfile)                                              |
 
 ## After merge / on tags
 
-| Stage | Workflow | Trigger | What it does |
-|-------|----------|---------|--------------|
-| publish image | `docker.yml` | push to `main`, tags `v*` | buildx build + push to `ghcr.io/<owner>/<repo>` (semver/sha/latest tags, GHA cache) |
-| deploy | none yet — deployment target is `docker-compose` (see `docs/spec.md`); `cd.yml` is added when the `kubernetes` stage is applied | — | — |
-| release | `release.yml` (go overlay) | tags `v*` | `goreleaser release --clean` |
+| Stage                     | Workflow                   | Trigger                   | What it does                                                                                                                                                                                               |
+| ------------------------- | -------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| publish image             | `docker.yml`               | push to `main`, tags `v*` | buildx build + push to `ghcr.io/<owner>/<repo>` (semver/sha/latest tags, GHA cache)                                                                                                                        |
+| validate + deploy staging | `cd.yml`                   | push to `main`            | `docker compose config` validation, then the deploy step (fill in: SSH + `docker compose pull && up -d` on the host). Deployment target is docker-compose — no Kubernetes (`kubernetes` stage not applied) |
+| release                   | `release.yml` (go overlay) | tags `v*`                 | `goreleaser release --clean`                                                                                                                                                                               |
 
 ## Customizing for a project
 

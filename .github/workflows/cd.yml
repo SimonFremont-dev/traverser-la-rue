@@ -1,0 +1,33 @@
+name: CD
+
+# Deployment target: docker-compose (see docs/spec.md) — no Kubernetes for now.
+# The image is built and pushed to ghcr.io by docker.yml; this workflow validates
+# docker-compose.yml on main, then deploys staging by pulling the published image
+# and running docker compose on the target host. Fill in the SSH details/secrets
+# (SSH_HOST, SSH_USER, SSH_KEY) when a staging host exists.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-compose:
+    name: validate docker-compose.yml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config -q
+
+  deploy-staging:
+    name: deploy to staging (docker compose)
+    needs: validate-compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: deploy (fill in when a staging host exists)
+        run: |
+          echo "Deploy traverser-la-rue to staging from here, e.g.:"
+          echo "  ssh $SSH_USER@$SSH_HOST 'cd /opt/traverser-la-rue && docker compose pull && docker compose up -d'"

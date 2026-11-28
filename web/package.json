@@ -5,9 +5,14 @@
   "main": "static/app.js",
   "scripts": {
     "build": "tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop",
-    "watch": "tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --watch"
+    "watch": "tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --watch",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.2",
     "typescript": "^5.9.3"
   }
 }

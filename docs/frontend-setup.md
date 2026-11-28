@@ -68,16 +68,19 @@ Open your browser and navigate to: `http://localhost:8080`
 ### 3. Using the Application
 
 #### Step 1: Load Job Offer
+
 - Enter a job offer URL and click "Load from URL"
 - Or upload a text file containing the job offer
 - Or paste the job offer text directly into the textarea
 - Click "Process Job Offer"
 
 #### Step 2: Review Extracted Keywords
+
 - View the keywords extracted from the job offer
 - Click "Continue to Skill Matching"
 
 #### Step 3: Match Skills
+
 - Select your profile from the dropdown
 - View skills from the database
 - View matched keywords (in green)
@@ -85,6 +88,7 @@ Open your browser and navigate to: `http://localhost:8080`
 - Click "Generate Resume"
 
 #### Step 4: Review Resume
+
 - View the generated resume
 - Download as text file
 - Copy to clipboard
@@ -140,16 +144,19 @@ The following changes were made to the backend to support the frontend:
 ## Troubleshooting
 
 ### Frontend not loading
+
 - Ensure static files are in `web/static/` directory
 - Check that the server is running on the correct port
 - Verify that the static file handler is registered in the router
 
 ### Skills not showing
+
 - Check that PostgreSQL is running and configured
 - Verify that migrations have been applied
 - Check that the SQLDSN environment variable is set correctly
 
 ### TypeScript compilation errors
+
 - Run `npm install` in the web directory
 - Ensure TypeScript is installed globally or in the project
 - Check for syntax errors in app.ts

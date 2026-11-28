@@ -8,7 +8,7 @@ This project was scaffolded from the Tools library
 - Language: go. Layout, lint config, Makefile targets and pipeline come
   from the Tools templates — do not invent parallel conventions.
 - All commands go through the Makefile: `make setup run test lint fmt-check
-  security build docker-build k8s-deploy lint-report` (see `make help`-style
+security build docker-build k8s-deploy lint-report` (see `make help`-style
   targets in the Makefile; per-language commands in `Makefile.lang`).
 - CI/CD: see `PIPELINE.md`. The merge gates are the jobs of
   `.github/workflows/ci.yml`; never weaken them.
@@ -38,7 +38,8 @@ This project was scaffolded from the Tools library
 ## TDD workflow
 
 For every feature or bugfix, follow the `tdd` skill (`.skills/tdd`):
+
 1. RED: write one failing test first.
 2. GREEN: write the minimal code to pass it.
 3. REFACTOR: clean up.
-Never write implementation code while a test for it is passing or missing.
+   Never write implementation code while a test for it is passing or missing.

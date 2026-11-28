@@ -7,6 +7,7 @@ CV Builder is a tool that helps you create a customized resume by matching your 
 ## Quick Start
 
 1. **Build and run the application:**
+
    ```bash
    cd /path/to/traverser-la-rue
    make build
@@ -25,15 +26,18 @@ CV Builder is a tool that helps you create a customized resume by matching your 
 You have three options to load a job offer:
 
 **Option A: Enter a URL**
+
 - Paste the job offer URL in the "Job Offer URL" field
 - Click "Load from URL"
 - **Note:** LinkedIn and some other job sites have anti-scraping protection. If you get an error with LinkedIn URLs, use Option B or C instead.
 
 **Option B: Upload a File**
+
 - Click "Choose File" and select a text file (.txt, .md, etc.) containing the job description
 - Click "Upload File"
 
 **Option C: Paste Text Directly**
+
 - Copy the job description text from any source
 - Paste it into the large text area
 - This works for all job offers, including LinkedIn
@@ -43,6 +47,7 @@ Once loaded, click the **"Process Job Offer"** button.
 ### Step 2: Review Extracted Keywords
 
 The application will:
+
 - Extract technical keywords from the job description
 - Display them as tags on the page
 
@@ -74,12 +79,14 @@ Click **"Continue to Skill Matching"** to proceed.
 Click **"Generate Resume"** to create your customized resume.
 
 The resume will include:
+
 - Your profile information
 - Matched skills from the job offer
 - Custom skills you added
 - Relevant experience and education
 
 **Options:**
+
 - **Download Resume:** Save the resume as a text file
 - **Copy to Clipboard:** Copy the resume text for pasting elsewhere
 - **Start Over:** Begin a new job offer analysis
@@ -109,11 +116,13 @@ curl -X POST http://localhost:8080/api/profiles/1/skills \
 ## Database Configuration
 
 ### SQLite (Personal Data)
+
 - Stores your profiles, custom skills, and generated resumes
 - Configured via `SQLITE_PATH` environment variable
 - Default: `./data/cv.db`
 
 ### PostgreSQL (Skills Database)
+
 - Stores standardized skills from ESCO and O*NET taxonomies
 - Configured via `SQLDSN` environment variable
 - Example: `postgres://user:password@localhost:5432/cv_db?sslmode=disable`
@@ -143,6 +152,7 @@ LinkedIn actively blocks automated fetching. **Solution:** Copy the job descript
 ### URL Fetching Fails
 
 Some websites block automated requests. For these sites:
+
 - Copy the job description text
 - Paste it directly into the text area
 - Click "Process Job Offer"
@@ -150,6 +160,7 @@ Some websites block automated requests. For these sites:
 ### Error: "No profiles found"
 
 You need to create a profile first:
+
 ```bash
 curl -X POST http://localhost:8080/api/profiles \
   -H "Content-Type: application/json" \
@@ -168,23 +179,27 @@ Then refresh the page.
 ## API Reference
 
 ### Profiles
+
 - `GET /api/profiles` - List all profiles
 - `GET /api/profiles/{id}` - Get a specific profile
 - `POST /api/profiles` - Create a new profile
 - `PUT /api/profiles/{id}` - Update a profile
 
 ### Skills
+
 - `GET /api/profiles/{id}/skills` - Get profile skills
 - `POST /api/profiles/{id}/skills` - Add skill to profile
 - `GET /api/skills` - Get all skills from database
 
 ### Processing
+
 - `POST /api/extract-keywords` - Extract keywords from text
 - `POST /api/match` - Match profile against keywords
 - `POST /api/resume/generate` - Generate resume
 - `POST /api/job-offers/process` - Process a job offer
 
 ### Utilities
+
 - `GET /api/fetch-url?url={url}` - Fetch content from a URL
 - `GET /api/health` - Health check
 - `GET /` or `/static/` - Serve frontend

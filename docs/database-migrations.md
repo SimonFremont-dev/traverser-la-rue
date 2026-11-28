@@ -33,6 +33,7 @@ Migrations are automatically applied when the backend starts if a PostgreSQL dat
 European Skills/Competences, Qualifications and Occupations taxonomy.
 
 Fields:
+
 - `esco_id` - Unique ESCO identifier (e.g., "1.1.1.1.1")
 - `uri` - ESCO URI
 - `concept_type` - Type: skill, knowledge, or competence
@@ -49,6 +50,7 @@ Fields:
 US Occupational Information Network taxonomy.
 
 Fields:
+
 - `onet_code` - O*NET-SOC code
 - `element_id` - Specific element identifier
 - `content_model` - Content model (Skills, Knowledge, Abilities)
@@ -64,6 +66,7 @@ Fields:
 Classification system for organizing skills.
 
 Fields:
+
 - `name` - Category name (Programming, Tools, Databases, etc.)
 - `description` - Category description
 - `parent_id` - Parent category (for hierarchical organization)
@@ -73,6 +76,7 @@ Fields:
 Maps extracted keywords to standardized skills.
 
 Fields:
+
 - `keyword` - The keyword extracted from text
 - `skill_type` - 'esco' or 'onet'
 - `skill_id` - ID in the corresponding skills table
@@ -84,6 +88,7 @@ Fields:
 Alternative names for skills.
 
 Fields:
+
 - `skill_type` - 'esco' or 'onet'
 - `skill_id` - ID in the skills table
 - `synonym` - Alternative name
@@ -94,6 +99,7 @@ Fields:
 User profiles.
 
 Fields:
+
 - `name` - User's name
 - `email` - User's email (unique)
 - `uuid` - Unique identifier
@@ -105,6 +111,7 @@ Fields:
 Links profiles to standardized skills.
 
 Fields:
+
 - `profile_id` - Reference to profile
 - `skill_type` - 'esco' or 'onet'
 - `skill_id` - ID in the skills table
@@ -118,6 +125,7 @@ Fields:
 Custom skills not in standardized dictionaries.
 
 Fields:
+
 - `profile_id` - Reference to profile
 - `name` - Skill name
 - `category` - Skill category
@@ -129,6 +137,7 @@ Fields:
 Job postings to match against.
 
 Fields:
+
 - `title` - Job title
 - `company` - Company name
 - `location` - Job location
@@ -144,6 +153,7 @@ Fields:
 Keywords extracted from job offers.
 
 Fields:
+
 - `job_offer_id` - Reference to job offer
 - `keyword` - Extracted keyword
 - `context` - Surrounding text
@@ -156,6 +166,7 @@ Fields:
 Structured requirements from job offers.
 
 Fields:
+
 - `job_offer_id` - Reference to job offer
 - `requirement_type` - Type (skill, experience, education, certification, language)
 - `name` - Requirement name
@@ -168,6 +179,7 @@ Fields:
 Results of matching profiles to job offers.
 
 Fields:
+
 - `profile_id` - Reference to profile
 - `job_offer_id` - Reference to job offer
 - `overall_score` - Match score (0-100)
@@ -180,6 +192,7 @@ Fields:
 Individual skill matches.
 
 Fields:
+
 - `match_result_id` - Reference to match result
 - `profile_skill_type` - 'esco', 'onet', or 'custom'
 - `profile_skill_id` - ID in profile skills or custom skills
@@ -194,6 +207,7 @@ Fields:
 Requirements not matched by the profile.
 
 Fields:
+
 - `match_result_id` - Reference to match result
 - `job_requirement_id` - Reference to job requirement
 - `name` - Requirement name
@@ -208,6 +222,7 @@ Fields:
 Generated resumes.
 
 Fields:
+
 - `profile_id` - Reference to profile
 - `job_offer_id` - Reference to job offer (optional)
 - `match_result_id` - Reference to match result (optional)
@@ -297,7 +312,7 @@ if err := repo.BulkInsertONETSkills(onetSkills); err != nil {
 
 ## Next Steps
 
-1. **Import full ESCO and O*NET datasets** - Populate the skill dictionaries
+1. **Import full ESCO and O\*NET datasets** - Populate the skill dictionaries
 2. **Enhance keyword extraction** - Use the standardized skills for better matching
 3. **Improve matching algorithm** - Leverage the hierarchical structure of ESCO/O*NET
 4. **Add skill validation** - Validate user skills against standardized dictionaries

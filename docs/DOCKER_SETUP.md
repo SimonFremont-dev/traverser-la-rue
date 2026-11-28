@@ -47,7 +47,7 @@ traverser-la-rue/
 The PostgreSQL database contains:
 
 - **ESCO Skills**: `esco_skills` - European Skills/Competences taxonomy
-- **O*NET Skills**: `onet_skills` - US Occupational Information Network taxonomy
+- **O\*NET Skills**: `onet_skills` - US Occupational Information Network taxonomy
 - **Skill Categories**: `skill_categories` - Classification system
 - **Keyword Mappings**: `keyword_skill_map` - Maps extracted keywords to standardized skills
 - **Skill Synonyms**: `skill_synonyms` - Alternative names for skills
@@ -72,29 +72,34 @@ Frontend (Future) → HTTP Requests → Backend API
 ## Features Implemented
 
 ### 1. Profile Management
+
 - Create, read, update profiles
 - Store skills, experience, and education
 - Persistent in SQLite database
 
 ### 2. Keyword Extraction
+
 - Extracts technical keywords from text
 - Identifies programming languages, tools, frameworks, databases, etc.
 - Filters out common non-technical words
 - Returns clean list of keywords
 
 ### 3. Skill Matching
+
 - Compares extracted keywords against profile skills
 - Identifies matched skills
 - Identifies missing skills
 - Returns comprehensive matching results
 
 ### 4. Resume Generation
+
 - Generates simple text-based resumes
 - Includes matched skills prominently
 - Shows other profile skills
 - Optionally includes unmatched keywords as suggestions
 
 ### 5. Job Offer Processing
+
 - Accepts job offer text
 - Extracts keywords automatically
 - Matches against profile
@@ -102,19 +107,19 @@ Frontend (Future) → HTTP Requests → Backend API
 
 ## API Endpoints
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/profiles` | List all profiles |
-| POST | `/api/profiles` | Create a new profile |
-| GET | `/api/profiles/{id}` | Get a specific profile |
-| PUT | `/api/profiles/{id}` | Update a profile |
-| GET | `/api/profiles/{id}/skills` | List skills for a profile |
-| POST | `/api/profiles/{id}/skills` | Add a skill to a profile |
-| POST | `/api/extract-keywords` | Extract keywords from text |
-| POST | `/api/match` | Match profile against keywords |
-| POST | `/api/resume/generate` | Generate a resume |
-| POST | `/api/job-offers/process` | Process job offer (extract, match, generate) |
-| GET | `/api/health` | Health check |
+| Method | Endpoint                    | Description                                  |
+| ------ | --------------------------- | -------------------------------------------- |
+| GET    | `/api/profiles`             | List all profiles                            |
+| POST   | `/api/profiles`             | Create a new profile                         |
+| GET    | `/api/profiles/{id}`        | Get a specific profile                       |
+| PUT    | `/api/profiles/{id}`        | Update a profile                             |
+| GET    | `/api/profiles/{id}/skills` | List skills for a profile                    |
+| POST   | `/api/profiles/{id}/skills` | Add a skill to a profile                     |
+| POST   | `/api/extract-keywords`     | Extract keywords from text                   |
+| POST   | `/api/match`                | Match profile against keywords               |
+| POST   | `/api/resume/generate`      | Generate a resume                            |
+| POST   | `/api/job-offers/process`   | Process job offer (extract, match, generate) |
+| GET    | `/api/health`               | Health check                                 |
 
 ## Usage
 
@@ -160,18 +165,18 @@ curl -X POST "http://localhost:8080/api/job-offers/process?profile_id=1" \
 
 ### Backend Container
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `PORT` | HTTP server port | 8080 |
-| `SQLITE_PATH` | SQLite database path | /app/data/personal.db |
-| `SQL_DSN` | PostgreSQL connection string | postgres://dev:${POSTGRES_PASSWORD}@postgres:5432/traverser-la-rue?sslmode=disable |
+| Variable      | Description                  | Default                                                                            |
+| ------------- | ---------------------------- | ---------------------------------------------------------------------------------- |
+| `PORT`        | HTTP server port             | 8080                                                                               |
+| `SQLITE_PATH` | SQLite database path         | /app/data/personal.db                                                              |
+| `SQL_DSN`     | PostgreSQL connection string | postgres://dev:${POSTGRES_PASSWORD}@postgres:5432/traverser-la-rue?sslmode=disable |
 
 ### PostgreSQL Container
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `POSTGRES_DB` | Database name | traverser-la-rue |
-| `POSTGRES_USER` | Database user | dev |
+| Variable            | Description       | Default                          |
+| ------------------- | ----------------- | -------------------------------- |
+| `POSTGRES_DB`       | Database name     | traverser-la-rue                 |
+| `POSTGRES_USER`     | Database user     | dev                              |
 | `POSTGRES_PASSWORD` | Database password | ${POSTGRES_PASSWORD} (from .env) |
 
 ## Volumes
@@ -244,6 +249,7 @@ This results in a **small (~15MB) production-ready container image**.
 ### Indexes
 
 Indexes are created for:
+
 - Profile email (unique)
 - Skill names
 - Profile IDs on all related tables
@@ -254,22 +260,26 @@ Indexes are created for:
 The backend is designed to be easily extended:
 
 ### Adding SQL Database Support
+
 - Create `repository/sql_repository.go`
 - Implement the same interface as SQLite repository
 - Update service to use both repositories
 - Configure connection in `main.go`
 
 ### Adding New API Endpoints
+
 - Add new handler functions in `internal/api/handlers.go`
 - Add new routes in `SetupRoutes` method
 - Add corresponding service methods
 
 ### Adding Authentication
+
 - Add middleware for JWT validation
 - Protect sensitive endpoints
 - Add user authentication endpoints
 
 ### Adding More Output Formats
+
 - Extend `GenerateResume` to support PDF, DOCX, HTML
 - Add new format-specific generators
 - Update API to accept format parameter

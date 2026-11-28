@@ -39,33 +39,41 @@ A modular backend API for the CV Builder project that matches profiles to job of
 ## API Endpoints
 
 ### Profile Endpoints
+
 - `GET /api/profiles` - List all profiles
 - `POST /api/profiles` - Create a new profile
 - `GET /api/profiles/{id}` - Get a specific profile
 - `PUT /api/profiles/{id}` - Update a profile
 
 ### Skill Endpoints
+
 - `GET /api/profiles/{id}/skills` - List skills for a profile
 - `POST /api/profiles/{id}/skills` - Add a skill to a profile
 
 ### Keyword Endpoints
+
 - `POST /api/extract-keywords` - Extract keywords from text
 
 ### Matching Endpoints
+
 - `POST /api/match` - Match a profile against keywords
 
 ### Resume Endpoints
+
 - `POST /api/resume/generate` - Generate a resume
 
 ### Job Offer Endpoints
+
 - `POST /api/job-offers/process` - Process a job offer (extract, match, generate)
 
 ### Health
+
 - `GET /api/health` - Health check
 
 ## Quick Start
 
 ### Prerequisites
+
 - Docker
 - Docker Compose
 - Go 1.21+ (for local development)
@@ -101,15 +109,16 @@ SQLITE_PATH=./data/personal.db PORT=8080 ./bin/traverser-la-rue
 
 ## Environment Variables
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `PORT` | HTTP server port | 8080 |
-| `SQLITE_PATH` | Path to SQLite database | ./data/personal.db |
-| `SQL_DSN` | SQL database connection string | (empty) |
+| Variable      | Description                    | Default            |
+| ------------- | ------------------------------ | ------------------ |
+| `PORT`        | HTTP server port               | 8080               |
+| `SQLITE_PATH` | Path to SQLite database        | ./data/personal.db |
+| `SQL_DSN`     | SQL database connection string | (empty)            |
 
 ## Database Structure
 
 ### SQLite (Personal Data)
+
 - `profiles` - User profiles
 - `skills` - User skills
 - `experience` - Work experience
@@ -119,6 +128,7 @@ SQLITE_PATH=./data/personal.db PORT=8080 ./bin/traverser-la-rue
 - `resumes` - Generated resumes
 
 ### SQL Database (Job Data)
+
 - Will be designed later for job offers and matching data
 
 ## Configuration
