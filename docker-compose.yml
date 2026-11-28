@@ -1,46 +1,47 @@
 services:
-  backend:
+  app:
     build:
-      context: ./backend
+      context: .
       dockerfile: Dockerfile
-    container_name: cv-builder-backend
+    container_name: traverser-la-rue-app
     restart: unless-stopped
     ports:
       - "8080:8080"
     environment:
       - PORT=8080
       - SQLITE_PATH=/app/data/personal.db
-      - SQL_DSN=postgres://cv_user:cv_password@sql-db:5432/cv_db?sslmode=disable
+      - SQL_DSN=postgres://dev:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/traverser-la-rue?sslmode=disable
     volumes:
-      - ./backend/data:/app/data
-      - ./backend/output:/app/output
+      - ./data:/app/data
+      - ./output:/app/output
     depends_on:
-      - sql-db
+      postgres:
+        condition: service_healthy
     networks:
-      - cv-network
+      - traverser-la-rue-network
 
-  sql-db:
-    image: postgres:15-alpine
-    container_name: cv-builder-sql-db
+  postgres:
+    image: postgres:16
+    container_name: traverser-la-rue-postgres
     restart: unless-stopped
     environment:
-      - POSTGRES_DB=cv_db
-      - POSTGRES_USER=cv_user
-      - POSTGRES_PASSWORD=cv_password
+      POSTGRES_DB: traverser-la-rue
+      POSTGRES_USER: dev
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
     networks:
-      - cv-network
+      - traverser-la-rue-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cv_user -d cv_db"]
+      test: ["CMD-SHELL", "pg_isready -U dev -d traverser-la-rue"]
       interval: 5s
       timeout: 5s
       retries: 5
 
 networks:
-  cv-network:
+  traverser-la-rue-network:
     driver: bridge
 
 volumes:

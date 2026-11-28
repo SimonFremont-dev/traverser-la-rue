@@ -1,24 +1,49 @@
-# Binaries
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Build output
 /bin/
-/*.exe
+/dist/
+
+# Test binary, built with `go test -c`
 *.test
-*.bin
 
-# Compiled binaries
-resume-adapter
-backend/bin/
+# Code coverage profiles and other test artifacts
+*.out
+coverage.*
+*.coverprofile
+profile.cov
 
-# Go
-/vendor/
-*.mod
-*.sum
-*.cache
+# Go workspace file
+go.work
+go.work.sum
 
-# SQLite Database
+# env file
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# SQLite databases and data directories
 *.db
 *.db-shm
 *.db-wal
 /data/
+/output/
+
+# Node dependencies (web/)
+node_modules/
+
+# Logs
+*.log
+
+# Temporary files
+/tmp/
+*.tmp
 
 # IDE
 .idea/
@@ -29,17 +54,3 @@ backend/bin/
 # OS
 .DS_Store
 Thumbs.db
-
-# Temporary files
-/tmp/
-*.tmp
-
-# Logs
-*.log
-
-# Dependency directories
-/node_modules/
-
-# Environment files
-.env
-.env.*

@@ -1,62 +1,78 @@
-# Makefile for cv-builder
+.PHONY: setup run test lint fmt fmt-check security build clean docker-up docker-down docker-build k8s-deploy k8s-destroy hooks env db-lint db-new db-apply db-status
 
-BINARY_NAME := resume-adapter
-BINARY_PATH := ./bin/$(BINARY_NAME)
-SOURCE_PATH := ./cmd/resume-adapter
+PROJECT ?= traverser-la-rue
+DOCKER_IMAGE ?= $(PROJECT):latest
+KUSTOMIZE_ENV ?= dev
+DB ?= postgres
 
-# Build the application
-build:
-	@echo "Building $(BINARY_NAME)..."
-	@mkdir -p bin
-	go build -o $(BINARY_PATH) $(SOURCE_PATH)
-	@echo "Build complete: $(BINARY_PATH)"
+-include Makefile.lang
 
-# Install the application
-install:
-	@echo "Installing $(BINARY_NAME)..."
-	go install $(SOURCE_PATH)
+SETUP_CMD ?= @echo "setup: nothing configured"
+RUN_CMD ?= @echo "run: nothing configured"
+TEST_CMD ?= @echo "test: nothing configured"
+LINT_CMD ?= @echo "lint: nothing configured"
+FMT_CMD ?= @echo "fmt: nothing configured"
+FMT_CHECK_CMD ?= @echo "fmt-check: nothing configured"
+SECURITY_CMD ?= @echo "security: nothing configured"
+BUILD_CMD ?= @echo "build: nothing configured"
+CLEAN_CMD ?= @echo "clean: nothing configured"
 
-# Clean build artifacts
-clean:
-	@echo "Cleaning..."
-	rm -rf bin/
+setup:
+	$(SETUP_CMD)
 
-# Run the application
-run: build
-	@$(BINARY_PATH)
+run:
+	$(RUN_CMD)
 
-# Run tests
 test:
-	@echo "Running tests..."
-	go test ./...
+	$(TEST_CMD)
 
-# Download dependencies
-deps:
-	@echo "Downloading dependencies..."
-	go mod download
+lint:
+	$(LINT_CMD)
 
-# Tidy dependencies
-tidy:
-	@echo "Tidying dependencies..."
-	go mod tidy
+fmt:
+	$(FMT_CMD)
 
-# Generate a new resume template
-generate:
-	@$(BINARY_PATH) generate --output my-resume.yaml --format yaml
+fmt-check:
+	$(FMT_CHECK_CMD)
 
-# Match resume against job offer
-match:
-	@$(BINARY_PATH) match --resume examples/resume.json --offer examples/job_offer.txt
+security:
+	$(SECURITY_CMD)
 
-# Analyze resume against job offer
-analyze:
-	@$(BINARY_PATH) analyze --resume examples/resume.json --offer examples/job_offer.txt
+build:
+	$(BUILD_CMD)
 
-# Adapt resume for job offer
-adapt:
-	@$(BINARY_PATH) adapt --resume examples/resume.json --offer examples/job_offer.txt --output adapted-resume.md --format markdown
+clean:
+	$(CLEAN_CMD)
 
-# Build all
-all: deps build test
+docker-up:
+	docker compose up -d
 
-.PHONY: build install clean run test deps tidy generate match analyze adapt all
+docker-down:
+	docker compose down
+
+docker-build:
+	docker build -t $(DOCKER_IMAGE) .
+
+k8s-deploy:
+	kubectl apply -k deployments/overlays/$(KUSTOMIZE_ENV)
+
+k8s-destroy:
+	kubectl delete -k deployments/overlays/$(KUSTOMIZE_ENV)
+
+hooks:
+	git config core.hooksPath githooks
+
+env:
+	@if [ ! -f .env ]; then cat .env.example .env.*.example > .env 2>/dev/null || cp .env.example .env; echo "created .env from the examples - edit it with real values (gitignored)"; fi
+
+db-lint:
+	atlas migrate lint --env dev --config file://atlas.$(DB).hcl
+
+db-new:
+	atlas migrate new $(name) --config file://atlas.$(DB).hcl
+
+db-apply:
+	atlas migrate apply --env dev --config file://atlas.$(DB).hcl
+
+db-status:
+	atlas migrate status --env dev --config file://atlas.$(DB).hcl

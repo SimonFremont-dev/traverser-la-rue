@@ -1,0 +1,19 @@
+SETUP_CMD = go mod download
+RUN_CMD = go run ./cmd/traverser-la-rue
+TEST_CMD = go test ./...
+LINT_CMD = golangci-lint run ./...
+FMT_CMD = golangci-lint fmt ./...
+FMT_CHECK_CMD = golangci-lint fmt --diff ./...
+SECURITY_CMD = govulncheck ./...
+BUILD_CMD = go build -o bin/traverser-la-rue ./cmd/traverser-la-rue
+CLEAN_CMD = rm -rf bin coverage.out
+
+.PHONY: release lint-report web-build
+release:
+	goreleaser release --snapshot --clean
+
+lint-report:
+	./scripts/lint-report.sh
+
+web-build:
+	cd web && npm install && npx tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --skipLibCheck

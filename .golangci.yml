@@ -1,96 +1,175 @@
-run:
-  # Default timeout for all linters
-  timeout: 5m
-  # Default issues exclude patterns
-  issues-exclude:
-    - "G104" # Errors unhandled.
-  # Run only new linters
-  go: "1.21"
+version: "2"
 
+# All linters are enabled. Criticity is mapped below: issues are reported as
+# error / warning / info so the project health is visible at a glance.
+# Linters not listed inherit the default (warning): a newly added linter never
+# blocks by accident. Severities are carried by the severity-aware output
+# formats (json, checkstyle, code-climate) and by `make lint-report`.
 linters:
+  default: all
+  settings:
+    depguard:
+      rules:
+        main:
+          allow:
+            - $gostd
+            - github.com/SimonFremont-dev/traverser-la-rue
+            - ^github.com/SimonFremont-dev/traverser-la-rue/
+    forbidigo:
+      forbid:
+        - pattern: ^panic\(
+          msg: return errors instead of panicking
+  exclusions:
+    paths:
+      - ^vendor/
+      - ^third_party/
+    rules:
+      # tests are allowed to be looser: no need for pedantic style rules there
+      - path: _test\.go$
+        linters:
+          - cyclop
+          - depguard
+          - dupl
+          - err113
+          - forbidigo
+          - funlen
+          - gocognit
+          - gocyclo
+          - goconst
+          - gosec
+          - lll
+          - mnd
+          - nlreturn
+          - noinlineerr
+          - nonamedreturns
+          - paralleltest
+          - perfsprint
+          - testpackage
+          - varnamelen
+          - wrapcheck
+          - wsl
+          - wsl_v5
+
+formatters:
   enable:
     - gofmt
     - goimports
-    - golint
-    - staticcheck
-    - unused
-    - gosec
-    - errcheck
-    - misspell
-    - unconvert
-    - gocritic
-    - godot
-    - stylecheck
-    - dupl
-    - funlen
-    - gocognit
-    - lll
-    - nakedret
-    - prealloc
-    - rowserrcheck
-    - sqlclosecheck
-    - wrapcheck
-    - wsl
 
-linters-settings:
-  golint:
-    min-confidence: 0.8
-  errcheck:
-    check-type-assertions: true
-    check-blank: true
-  gosec:
-    # When using G101 (potential hardcoded credentials)
-    # G101: Look for hardcoded credentials
-    # G104: Errors unhandled
-    # G201: SQL query string concatenation
-    # G202: SQL query string format error
-    # G301: Reflect based DoS
-    # G302: Greedy regex
-    # G401: Use of weak cryptographic primitive
-    # G402: TLS InsecureSkipVerify set true
-    # G404: Insecure random number source (rand)
-    excludes:
-      - G104
-  funlen:
-    lines: 100
-    statements: 50
-  gocognit:
-    min-complexity: 10
-  lll:
-    line-length: 120
-    tab-width: 4
-  gocritic:
-    enabled-tags:
-      - performance
-      - style
-      - experimental
-    disabled-checks:
-      - wrapperFunc
-  misspell:
-    locale: US
-  goimports:
-    local-prefixes: github.com/SimonFremont-dev/cv-builder
-
-# Issues configuration
 issues:
-  # Maximum issues count to report per linter
   max-issues-per-linter: 0
-  # Maximum total issues count to report
-  max-total-issues: 50
-  # Exclude issues by linter
-  exclude:
-    - "G104"
-  # Exclude files
-  exclude-files:
-    - "_test\\.go$"
-    - "testdata/.*"
-  # Exclude patterns
-  exclude-patterns:
-    - "\.git/.*"
-  # Exclude line numbers
-  exclude-line-numbers: []
+  max-same-issues: 0
 
-# Severity configuration
+output:
+  sort-results: true
+  sort-order:
+    - severity
+    - linter
+    - file
+
+run:
+  timeout: 5m
+
 severity:
-  default-severity: error
-  case-sensitive: false
+  default: warning
+  rules:
+    # error: bugs, security issues, broken or unsafe code - must be fixed
+    - severity: error
+      linters:
+        - asasalint
+        - bodyclose
+        - contextcheck
+        - copylocks
+        - copyloopvar
+        - deepequalerrors
+        - dogsled
+        - durationcheck
+        - errcheck
+        - errname
+        - errorlint
+        - forcetypeassert
+        - gosec
+        - govet
+        - govulncheck
+        - ineffassign
+        - lostcancel
+        - makezero
+        - mirror
+        - nilerr
+        - nilnil
+        - noctx
+        - redef
+        - rowserrcheck
+        - sqlclosecheck
+        - staticcheck
+        - stringintconv
+        - testinggoroutine
+        - thelper
+        - unconvert
+        - wastedassign
+    # warning: style, maintainability, complexity, performance - should be fixed
+    - severity: warning
+      linters:
+        - bidichk
+        - bools
+        - containedctx
+        - cyclop
+        - dupl
+        - dupword
+        - embeddedstructfieldcheck
+        - err113
+        - errchkjson
+        - exhaustive
+        - fatcontext
+        - funlen
+        - gochecksumtype
+        - gocognit
+        - gocritic
+        - gocyclo
+        - goconst
+        - ginkgolinter
+        - godot
+        - importas
+        - intrange
+        - lll
+        - misspell
+        - modernize
+        - nestif
+        - noinlineerr
+        - nonamedreturns
+        - perfsprint
+        - prealloc
+        - protogetter
+        - revive
+        - sloglint
+        - testpackage
+        - tparallel
+        - unparam
+        - unused
+        - usestdlibvars
+        - whitespace
+        - wrapcheck
+    # info: opinionated or pedantic checks - review, never blocks
+    - severity: info
+      linters:
+        - asciicheck
+        - canonicalheader
+        - decorder
+        - depguard
+        - exhaustruct_v5
+        - exptostd
+        - forbidigo
+        - funcorder
+        - gocheckcompilerdirectives
+        - gochecknoglobals
+        - gochecknoinits
+        - godoclint
+        - godox
+        - goheader
+        - interfacebloat
+        - mnd
+        - nakedret
+        - nlreturn
+        - paralleltest
+        - tagliatelle
+        - varnamelen
+        - wsl_v5

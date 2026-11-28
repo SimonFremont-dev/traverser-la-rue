@@ -1,0 +1,35 @@
+version: 2
+
+project_name: traverser-la-rue
+
+builds:
+  - id: traverser-la-rue
+    main: ./cmd/traverser-la-rue
+    binary: traverser-la-rue
+    env:
+      - CGO_ENABLED=1
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - formats:
+      - tar.gz
+    name_template: "traverser-la-rue_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  use: github
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - "^ci:"
