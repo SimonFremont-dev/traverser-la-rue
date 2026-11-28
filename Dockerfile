@@ -1,4 +1,11 @@
 # syntax=docker/dockerfile:1
+FROM node:22-alpine AS webbuild
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
 FROM golang:1.26-alpine AS build
 
 # gcc/musl-dev are required for CGO (mattn/go-sqlite3)
@@ -15,7 +22,7 @@ RUN apk --no-cache add ca-certificates tzdata wget
 WORKDIR /app
 RUN mkdir -p /app/data
 COPY --from=build /bin/traverser-la-rue /app/traverser-la-rue
-COPY --from=build /src/web/static /app/web/static
+COPY --from=webbuild /web/static /app/web/static
 
 ENV PORT=8080
 ENV SQLITE_PATH=/app/data/personal.db

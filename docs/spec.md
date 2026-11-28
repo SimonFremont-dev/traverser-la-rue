@@ -8,9 +8,10 @@ setup, re-run the skill — it asks the questions and re-applies the stages.
 - Module / import path: github.com/SimonFremont-dev/traverser-la-rue
 - Container image: ghcr.io/SimonFremont-dev/traverser-la-rue
 - Framework / main libraries: Go standard library + `gorilla/mux` (HTTP routing),
-  `mattn/go-sqlite3` and `lib/pq` (databases). Frontend: vanilla TypeScript in
-  `web/` (no React runtime yet), compiled with `tsc`, checked with `eslint` +
-  `prettier` (quality node overlay), served as static files from `web/static/`
+  `mattn/go-sqlite3` and `lib/pq` (databases). Frontend: React 19 + Vite +
+  TypeScript in `web/` (Tools `react` language standards), checked with
+  typescript-eslint/react-hooks + prettier, built into `web/static/` and served
+  as static files by the API
 - Database(s): sqlite, postgres — one `atlas.<db>.hcl` per engine, history in `migrations/`;
   credentials in `.env.<db>.example` merged into gitignored `.env` via `make env`
 - Other data stores & infrastructure: local PostgreSQL 16 in `docker-compose.yml`
@@ -25,8 +26,8 @@ setup, re-run the skill — it asks the questions and re-applies the stages.
 - Skill set (`.skills/`): project-spec, tdd, clean-code, clean-architecture, sql-migrations, git-conventions, go
 - Coverage alerts — tools used here with NO conventions in the Tools repo
   (researched good practices should be added as templates):
-  ⚠ static frontend served by the Go binary (`web/`, TypeScript compiled with
-  `tsc`, no bundler) — no Tools conventions for a Go-served static SPA; candidate
-  for a `dev`/`build` overlay template
+  ⚠ the React SPA is built into `web/static/` and served by the Go binary —
+  no Tools convention for embedding a built frontend in a Go image yet; candidate
+  for a `build/go` overlay (multi-stage Dockerfile with a node webbuild stage)
   ⚠ `atlas.sum` not committed yet (no Atlas binary run so far) — generate it with
   `atlas migrate hash` before the first `make db-apply` in CI

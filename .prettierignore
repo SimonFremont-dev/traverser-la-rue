@@ -1,6 +1,6 @@
 node_modules/
 dist/
-web/static/app.js
+web/static/
 web/package-lock.json
 .vibe/
 .agents/
