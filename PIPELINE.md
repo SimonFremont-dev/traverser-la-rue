@@ -19,11 +19,11 @@ Protect `master` and require these six status checks:
 
 ## After merge / on tags
 
-| Stage                     | Workflow                   | Trigger                   | What it does                                                                                                                                                                                               |
-| ------------------------- | -------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stage                     | Workflow                   | Trigger                     | What it does                                                                                                                                                                                               |
+| ------------------------- | -------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | publish image             | `docker.yml`               | push to `master`, tags `v*` | buildx build + push to `ghcr.io/<owner>/<repo>` (semver/sha/latest tags, GHA cache)                                                                                                                        |
 | validate + deploy staging | `cd.yml`                   | push to `master`            | `docker compose config` validation, then the deploy step (fill in: SSH + `docker compose pull && up -d` on the host). Deployment target is docker-compose — no Kubernetes (`kubernetes` stage not applied) |
-| release                   | `release.yml` (go overlay) | tags `v*`                 | `goreleaser release --clean`                                                                                                                                                                               |
+| release                   | `release.yml` (go overlay) | tags `v*`                   | `goreleaser release --clean`                                                                                                                                                                               |
 
 ## Customizing for a project
 
