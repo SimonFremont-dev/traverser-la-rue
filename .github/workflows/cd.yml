@@ -20,6 +20,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config -q
+        env:
+          # docker-compose.yml uses ${POSTGRES_PASSWORD:?...} interpolation;
+          # provide a placeholder so validation runs without real secrets
+          POSTGRES_PASSWORD: ci-dummy
 
   deploy-staging:
     name: deploy to staging (docker compose)
