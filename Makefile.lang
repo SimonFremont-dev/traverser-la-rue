@@ -1,0 +1,21 @@
+SETUP_CMD = go mod download && (cd web && npm ci)
+RUN_CMD = go run ./cmd/traverser-la-rue
+TEST_CMD = go test ./...
+# --new-from-rev baselines the pre-reorg code (golangci-lint v2 only accepts
+# it as a CLI flag, not in .golangci.yml); only new issues fail the gate.
+LINT_CMD = golangci-lint run --new-from-rev=178ba4f ./... && ./web/node_modules/.bin/eslint web
+FMT_CMD = golangci-lint fmt ./... && ./web/node_modules/.bin/prettier --write .
+FMT_CHECK_CMD = golangci-lint fmt --diff ./... && ./web/node_modules/.bin/prettier --check .
+SECURITY_CMD = go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./... && (cd web && npm audit --audit-level=high)
+BUILD_CMD = go build -o bin/traverser-la-rue ./cmd/traverser-la-rue && $(MAKE) web-build
+CLEAN_CMD = rm -rf bin coverage.out
+
+.PHONY: release lint-report web-build
+release:
+	goreleaser release --snapshot --clean
+
+lint-report:
+	./scripts/lint-report.sh
+
+web-build:
+	cd web && npm install && npx tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --skipLibCheck

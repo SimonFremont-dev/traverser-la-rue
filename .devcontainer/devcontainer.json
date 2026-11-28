@@ -1,0 +1,5 @@
+{
+  "name": "traverser-la-rue",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "postCreateCommand": "make setup"
+}
