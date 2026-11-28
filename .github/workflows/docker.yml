@@ -2,7 +2,7 @@ name: Docker
 
 on:
   push:
-    branches: [main]
+    branches: [master]
     tags: ["v*"]
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=sha,format=short
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' }}
       - uses: docker/build-push-action@v6
         with:
           push: true

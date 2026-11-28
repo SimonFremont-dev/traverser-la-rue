@@ -68,6 +68,9 @@ output:
 
 run:
   timeout: 5m
+  # Baseline: only fail on issues introduced after the Tools reorg commit
+  # (legacy code predates the all-linters config; clean it up separately).
+  new-from-rev: 178ba4f
 
 severity:
   default: warning

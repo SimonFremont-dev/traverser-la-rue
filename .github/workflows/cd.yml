@@ -2,13 +2,13 @@ name: CD
 
 # Deployment target: docker-compose (see docs/spec.md) — no Kubernetes for now.
 # The image is built and pushed to ghcr.io by docker.yml; this workflow validates
-# docker-compose.yml on main, then deploys staging by pulling the published image
+# docker-compose.yml on master, then deploys staging by pulling the published image
 # and running docker compose on the target host. Fill in the SSH details/secrets
 # (SSH_HOST, SSH_USER, SSH_KEY) when a staging host exists.
 
 on:
   push:
-    branches: [main]
+    branches: [master]
 
 permissions:
   contents: read

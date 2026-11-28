@@ -6,7 +6,7 @@ implementation. Language- and tool-specific behavior plugs in through the
 
 ## Merge gates (run on every pull request)
 
-Protect `main` and require these six status checks:
+Protect `master` and require these six status checks:
 
 | #   | Gate                   | CI job       | Default implementation                                                                                          |
 | --- | ---------------------- | ------------ | --------------------------------------------------------------------------------------------------------------- |
@@ -21,8 +21,8 @@ Protect `main` and require these six status checks:
 
 | Stage                     | Workflow                   | Trigger                   | What it does                                                                                                                                                                                               |
 | ------------------------- | -------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| publish image             | `docker.yml`               | push to `main`, tags `v*` | buildx build + push to `ghcr.io/<owner>/<repo>` (semver/sha/latest tags, GHA cache)                                                                                                                        |
-| validate + deploy staging | `cd.yml`                   | push to `main`            | `docker compose config` validation, then the deploy step (fill in: SSH + `docker compose pull && up -d` on the host). Deployment target is docker-compose — no Kubernetes (`kubernetes` stage not applied) |
+| publish image             | `docker.yml`               | push to `master`, tags `v*` | buildx build + push to `ghcr.io/<owner>/<repo>` (semver/sha/latest tags, GHA cache)                                                                                                                        |
+| validate + deploy staging | `cd.yml`                   | push to `master`            | `docker compose config` validation, then the deploy step (fill in: SSH + `docker compose pull && up -d` on the host). Deployment target is docker-compose — no Kubernetes (`kubernetes` stage not applied) |
 | release                   | `release.yml` (go overlay) | tags `v*`                 | `goreleaser release --clean`                                                                                                                                                                               |
 
 ## Customizing for a project
@@ -33,5 +33,5 @@ Protect `main` and require these six status checks:
   under `templates/cicd/<lang>/.github/workflows/` in the Tools repo, then
   re-run `tools apply cicd --lang <lang> --dir . --force`.
 - Required checks: in GitHub, Settings > Branches > Branch protection for
-  `main` > "Require status checks to pass": `pre-checks`, `format`, `lint`,
+  `master` > "Require status checks to pass": `pre-checks`, `format`, `lint`,
   `security`, `test`, `build`.

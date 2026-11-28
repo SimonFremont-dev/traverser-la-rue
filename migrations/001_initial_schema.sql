@@ -309,7 +309,7 @@ EXECUTE FUNCTION update_profile_timestamp();
 
 -- View for all skills (combined ESCO and O*NET)
 CREATE OR REPLACE VIEW all_skills AS
-SELECT 
+SELECT
     'esco' AS skill_type,
     id,
     esco_id AS external_id,
@@ -319,7 +319,7 @@ SELECT
     relevance_score
 FROM esco_skills
 UNION ALL
-SELECT 
+SELECT
     'onet' AS skill_type,
     id,
     onet_code AS external_id,
@@ -331,7 +331,7 @@ FROM onet_skills;
 
 -- View for profile skills with standardized skill details
 CREATE OR REPLACE VIEW profile_skills_with_details AS
-SELECT 
+SELECT
     ps.id,
     ps.profile_id,
     ps.skill_type,
@@ -353,7 +353,7 @@ FROM profile_skills ps;
 
 -- View for keyword to skill mapping
 CREATE OR REPLACE VIEW keyword_to_skill_mapping AS
-SELECT 
+SELECT
     ksm.keyword,
     ksm.skill_type,
     ksm.skill_id,
@@ -369,7 +369,7 @@ FROM keyword_skill_map ksm;
 -- ============================================
 
 -- Insert basic skill categories
-INSERT INTO skill_categories (name, description) VALUES 
+INSERT INTO skill_categories (name, description) VALUES
     ('Programming', 'Programming languages and development'),
     ('Frameworks', 'Development frameworks and libraries'),
     ('Tools', 'Development and operations tools'),

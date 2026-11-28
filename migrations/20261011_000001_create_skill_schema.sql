@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS source (
 );
 
 -- ============================================
--- TYPE TABLE  
+-- TYPE TABLE
 -- ============================================
 -- Defines skill types (skill, tool, framework, etc.)
 

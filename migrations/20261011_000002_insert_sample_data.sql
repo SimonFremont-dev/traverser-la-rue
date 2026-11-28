@@ -5,13 +5,13 @@
 -- ============================================
 
 -- Official sources (used for matching)
-INSERT INTO source (name, description, is_official) VALUES 
+INSERT INTO source (name, description, is_official) VALUES
     ('ESCO', 'European Skills/Competences, Qualifications and Occupations taxonomy', TRUE),
     ('O*NET', 'US Occupational Information Network taxonomy', TRUE)
 ON CONFLICT (name) DO NOTHING;
 
 -- Personal/unofficial sources
-INSERT INTO source (name, description, is_official) VALUES 
+INSERT INTO source (name, description, is_official) VALUES
     ('Personal', 'User-defined personal skills', FALSE)
 ON CONFLICT (name) DO NOTHING;
 
@@ -19,7 +19,7 @@ ON CONFLICT (name) DO NOTHING;
 -- TYPES
 -- ============================================
 
-INSERT INTO type (name, description) VALUES 
+INSERT INTO type (name, description) VALUES
     ('Programming Language', 'Programming and scripting languages'),
     ('Tool', 'Development and operations tools'),
     ('Framework', 'Development frameworks and libraries'),
@@ -39,8 +39,8 @@ ON CONFLICT (name) DO NOTHING;
 -- ============================================
 
 -- Programming Languages
-INSERT INTO skill (source_id, type_id, name, external_id, description) 
-VALUES 
+INSERT INTO skill (source_id, type_id, name, external_id, description)
+VALUES
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Programming Language'), 'Go', '1.1.1.1.1', 'Go programming language'),
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Programming Language'), 'Golang', '1.1.1.1.1-alt', 'Go programming language (alternative name)'),
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Programming Language'), 'Python', '1.1.1.1.2', 'Python programming language'),
@@ -55,8 +55,8 @@ VALUES
 ON CONFLICT (source_id, LOWER(name)) DO NOTHING;
 
 -- Tools
-INSERT INTO skill (source_id, type_id, name, external_id, description) 
-VALUES 
+INSERT INTO skill (source_id, type_id, name, external_id, description)
+VALUES
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Tool'), 'Docker', '2.1.1.1.1', 'Docker container platform'),
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Tool'), 'Kubernetes', '2.1.1.1.2', 'Kubernetes orchestration system'),
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Tool'), 'k8s', '2.1.1.1.2-alt', 'Kubernetes (short name)'),
@@ -70,8 +70,8 @@ VALUES
 ON CONFLICT (source_id, LOWER(name)) DO NOTHING;
 
 -- Databases
-INSERT INTO skill (source_id, type_id, name, external_id, description) 
-VALUES 
+INSERT INTO skill (source_id, type_id, name, external_id, description)
+VALUES
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Database'), 'PostgreSQL', '3.1.1.1.1', 'PostgreSQL relational database'),
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Database'), 'Postgres', '3.1.1.1.1-alt', 'PostgreSQL (short name)'),
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Database'), 'MySQL', '3.1.1.1.2', 'MySQL relational database'),
@@ -82,8 +82,8 @@ VALUES
 ON CONFLICT (source_id, LOWER(name)) DO NOTHING;
 
 -- Cloud Platforms
-INSERT INTO skill (source_id, type_id, name, external_id, description) 
-VALUES 
+INSERT INTO skill (source_id, type_id, name, external_id, description)
+VALUES
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Cloud'), 'AWS', '4.1.1.1.1', 'Amazon Web Services'),
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Cloud'), 'Amazon Web Services', '4.1.1.1.1-alt', 'AWS (full name)'),
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Cloud'), 'Azure', '4.1.1.1.2', 'Microsoft Azure'),
@@ -96,8 +96,8 @@ VALUES
 ON CONFLICT (source_id, LOWER(name)) DO NOTHING;
 
 -- Frameworks
-INSERT INTO skill (source_id, type_id, name, external_id, description) 
-VALUES 
+INSERT INTO skill (source_id, type_id, name, external_id, description)
+VALUES
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Framework'), 'React', '5.1.1.1.1', 'React JavaScript framework'),
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Framework'), 'Angular', '5.1.1.1.2', 'Angular JavaScript framework'),
     ((SELECT id FROM source WHERE name = 'ESCO'), (SELECT id FROM type WHERE name = 'Framework'), 'Vue.js', '5.1.1.1.3', 'Vue JavaScript framework'),
@@ -112,8 +112,8 @@ ON CONFLICT (source_id, LOWER(name)) DO NOTHING;
 -- ============================================
 
 -- Add O*NET skills with different external IDs
-INSERT INTO skill (source_id, type_id, name, external_id, description) 
-VALUES 
+INSERT INTO skill (source_id, type_id, name, external_id, description)
+VALUES
     ((SELECT id FROM source WHERE name = 'O*NET'), (SELECT id FROM type WHERE name = 'Programming Language'), 'Python', '2.S.1.1', 'Programming using Python'),
     ((SELECT id FROM source WHERE name = 'O*NET'), (SELECT id FROM type WHERE name = 'Tool'), 'Docker', '2.S.2.1', 'Containerization with Docker'),
     ((SELECT id FROM source WHERE name = 'O*NET'), (SELECT id FROM type WHERE name = 'Tool'), 'Kubernetes', '2.S.2.2', 'Orchestration with Kubernetes'),
@@ -125,6 +125,6 @@ ON CONFLICT (source_id, LOWER(name)) DO NOTHING;
 -- ============================================
 
 -- Record that this migration was executed
-INSERT INTO atlas_schema_revisions (version, description) 
+INSERT INTO atlas_schema_revisions (version, description)
 VALUES ('20261011_000002_insert_sample_data', 'Insert sample sources, types, and skills')
 ON CONFLICT (version) DO NOTHING;

@@ -1,3 +1,7 @@
+# .vibe/ and .agents/ are agent-tooling directories managed outside the
+# project (not hand-edited source), so hygiene hooks skip them.
+exclude: ^(\.vibe/|\.agents/)
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0

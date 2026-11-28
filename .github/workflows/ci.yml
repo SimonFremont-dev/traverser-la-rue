@@ -1,14 +1,14 @@
 name: CI
 
 # Standardized merge gates. Every job runs on pull requests; all six job
-# names are the required status checks to merge into main.
+# names are the required status checks to merge into master.
 # Language/tool specifics plug in through the *_CMD variables in Makefile.lang.
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
-    branches: [main]
+    branches: [master]
 
 permissions:
   contents: read
@@ -31,6 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
+      - run: make setup
       - run: make fmt-check
 
   lint:
@@ -38,6 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # needed by golangci-lint new-from-rev baseline
       - uses: jdx/mise-action@v2
       - run: make setup
       - run: make lint

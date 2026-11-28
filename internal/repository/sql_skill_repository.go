@@ -23,7 +23,7 @@ func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 	var sources []*models.Source
 
 	rows, err := r.db.Query(
-		`SELECT id, name, description, is_official, created_at, updated_at 
+		`SELECT id, name, description, is_official, created_at, updated_at
 		 FROM source ORDER BY name`,
 	)
 	if err != nil {
@@ -48,7 +48,7 @@ func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error) {
 	s := &models.Source{}
 	err := r.db.QueryRow(
-		`SELECT id, name, description, is_official, created_at, updated_at 
+		`SELECT id, name, description, is_official, created_at, updated_at
 		 FROM source WHERE LOWER(name) = LOWER($1)`,
 		name,
 	).Scan(
@@ -68,7 +68,7 @@ func (r *SkillSQLRepository) GetOfficialSources() ([]*models.Source, error) {
 	var sources []*models.Source
 
 	rows, err := r.db.Query(
-		`SELECT id, name, description, is_official, created_at, updated_at 
+		`SELECT id, name, description, is_official, created_at, updated_at
 		 FROM source WHERE is_official = TRUE ORDER BY name`,
 	)
 	if err != nil {
@@ -94,7 +94,7 @@ func (r *SkillSQLRepository) GetAllTypes() ([]*models.Type, error) {
 	var types []*models.Type
 
 	rows, err := r.db.Query(
-		`SELECT id, name, description, created_at 
+		`SELECT id, name, description, created_at
 		 FROM type ORDER BY name`,
 	)
 	if err != nil {
@@ -119,7 +119,7 @@ func (r *SkillSQLRepository) GetAllTypes() ([]*models.Type, error) {
 func (r *SkillSQLRepository) GetTypeByName(name string) (*models.Type, error) {
 	t := &models.Type{}
 	err := r.db.QueryRow(
-		`SELECT id, name, description, created_at 
+		`SELECT id, name, description, created_at
 		 FROM type WHERE LOWER(name) = LOWER($1)`,
 		name,
 	).Scan(
@@ -138,7 +138,7 @@ func (r *SkillSQLRepository) GetTypeByName(name string) (*models.Type, error) {
 func (r *SkillSQLRepository) GetSkillByID(id int) (*models.Skill, error) {
 	s := &models.Skill{}
 	err := r.db.QueryRow(
-		`SELECT id, source_id, type_id, name, external_id, description, created_at, updated_at 
+		`SELECT id, source_id, type_id, name, external_id, description, created_at, updated_at
 		 FROM skill WHERE id = $1`,
 		id,
 	).Scan(
@@ -157,7 +157,7 @@ func (r *SkillSQLRepository) GetSkillByID(id int) (*models.Skill, error) {
 func (r *SkillSQLRepository) GetSkillByNameAndSource(name string, sourceName string) (*models.Skill, error) {
 	s := &models.Skill{}
 	err := r.db.QueryRow(
-		`SELECT s.id, s.source_id, s.type_id, s.name, s.external_id, s.description, s.created_at, s.updated_at 
+		`SELECT s.id, s.source_id, s.type_id, s.name, s.external_id, s.description, s.created_at, s.updated_at
 		 FROM skill s
 		 JOIN source src ON s.source_id = src.id
 		 WHERE LOWER(s.name) = LOWER($1) AND LOWER(src.name) = LOWER($2)`,
@@ -270,7 +270,7 @@ func (r *SkillSQLRepository) GetOfficialSkills() ([]*models.SkillWithDetails, er
 // CreateSkill creates a new skill
 func (r *SkillSQLRepository) CreateSkill(skill *models.Skill) error {
 	_, err := r.db.Exec(
-		`INSERT INTO skill (source_id, type_id, name, external_id, description) 
+		`INSERT INTO skill (source_id, type_id, name, external_id, description)
 		 VALUES ($1, $2, $3, $4, $5)`,
 		skill.SourceID, skill.TypeID, skill.Name, skill.ExternalID, skill.Description,
 	)
@@ -283,7 +283,7 @@ func (r *SkillSQLRepository) CreateSkill(skill *models.Skill) error {
 // CreateSource creates a new source
 func (r *SkillSQLRepository) CreateSource(source *models.Source) error {
 	_, err := r.db.Exec(
-		`INSERT INTO source (name, description, is_official) 
+		`INSERT INTO source (name, description, is_official)
 		 VALUES ($1, $2, $3)`,
 		source.Name, source.Description, source.IsOfficial,
 	)
@@ -296,7 +296,7 @@ func (r *SkillSQLRepository) CreateSource(source *models.Source) error {
 // CreateType creates a new type
 func (r *SkillSQLRepository) CreateType(typ *models.Type) error {
 	_, err := r.db.Exec(
-		`INSERT INTO type (name, description) 
+		`INSERT INTO type (name, description)
 		 VALUES ($1, $2)`,
 		typ.Name, typ.Description,
 	)
@@ -316,8 +316,8 @@ func (r *SkillSQLRepository) BulkInsertSkills(skills []*models.Skill) error {
 
 	for _, skill := range skills {
 		_, err := tx.Exec(
-			`INSERT INTO skill (source_id, type_id, name, external_id, description) 
-			 VALUES ($1, $2, $3, $4, $5) 
+			`INSERT INTO skill (source_id, type_id, name, external_id, description)
+			 VALUES ($1, $2, $3, $4, $5)
 			 ON CONFLICT (source_id, LOWER(name)) DO NOTHING`,
 			skill.SourceID, skill.TypeID, skill.Name, skill.ExternalID, skill.Description,
 		)
@@ -335,7 +335,7 @@ func (r *SkillSQLRepository) FindSkillByKeyword(keyword string) ([]*models.Stand
 
 	// First, try exact match on skill name
 	query := `
-		SELECT s.id, s.source_id, s.type_id, s.name, s.external_id, s.description, 
+		SELECT s.id, s.source_id, s.type_id, s.name, s.external_id, s.description,
 		       src.name as source_name, src.is_official,
 		       t.name as type_name
 		FROM skill s
