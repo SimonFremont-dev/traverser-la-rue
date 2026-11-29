@@ -1,9 +1,10 @@
 SETUP_CMD = go mod download && (cd web && npm install)
 RUN_CMD = go run ./cmd/traverser-la-rue
 TEST_CMD = go test ./... && (cd web && npm test)
-# --new-from-rev baselines the pre-reorg code (golangci-lint v2 only accepts
-# it as a CLI flag, not in .golangci.yml); only new issues fail the gate.
-LINT_CMD = golangci-lint run --new-from-rev=178ba4f ./... && (cd web && npx eslint .)
+# --new-from-rev baselines against the master branch: only issues introduced
+# by the current PR fail the gate (golangci-lint v2 only accepts it as a CLI
+# flag, not in .golangci.yml).
+LINT_CMD = golangci-lint run --new-from-rev=master ./... && (cd web && npx eslint .)
 FMT_CMD = golangci-lint fmt ./... && ./web/node_modules/.bin/prettier --write .
 FMT_CHECK_CMD = golangci-lint fmt --diff ./... && ./web/node_modules/.bin/prettier --check .
 SECURITY_CMD = go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./... && (cd web && npm audit --audit-level=high)
