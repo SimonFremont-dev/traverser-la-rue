@@ -16,3 +16,4 @@ docker-compose.yml
 coverage.out
 *.test
 *.out
+web/static

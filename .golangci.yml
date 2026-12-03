@@ -68,8 +68,8 @@ output:
 
 run:
   timeout: 5m
-  # Legacy baseline: LINT_CMD in Makefile.lang passes --new-from-rev=178ba4f
-  # (reorg commit) so only issues introduced after it fail the gate.
+  # Legacy baseline: LINT_CMD in Makefile.lang passes --new-from-rev=origin/master,
+  # so only issues introduced by changes not yet on the master branch fail the gate.
 
 severity:
   default: warning

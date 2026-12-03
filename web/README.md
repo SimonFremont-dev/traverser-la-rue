@@ -1,63 +1,40 @@
-# CV Builder Frontend
+# traverser-la-rue frontend
 
-This directory contains the frontend UI for the CV Builder application.
+React 19 + TypeScript + Vite SPA, built according to the `react` standards of the
+[Tools](https://github.com/SimonFremont-dev/Tools) repo (`templates/bootstrap/react`).
 
 ## Structure
 
-- `static/` - Static files served by the backend
-  - `index.html` - Main HTML page
-  - `styles.css` - CSS styles
-  - `app.ts` - TypeScript source code
-  - `app.js` - Compiled JavaScript (generated from app.ts)
+- `index.html` — Vite entry page
+- `src/main.tsx` — React entry point
+- `src/App.tsx` — 4-step workflow (load job offer → keywords → skill matching → resume)
+- `src/api.ts` — typed wrappers around the Go API (`/api/*`)
+- `src/matching.ts` — keyword ↔ database-skill matching (unit-tested)
+- `src/components/` — step components, profile modal, loading overlay, toast
+- `src/styles.css` — styles
+- `static/` — **generated** build output (gitignored), served by the Go API at
+  `/` (index.html) and `/static/*` (assets); Vite `base` is `/static/`
 
 ## Development
 
-### Install Dependencies
-
 ```bash
-cd web
 npm install
+npm run dev          # Vite dev server
+npm test             # vitest (jsdom)
+npm run lint         # eslint (typescript-eslint + react-hooks)
+npm run format       # prettier
+npm run build        # tsc typecheck + vite build into static/
 ```
 
-### Build Frontend
+From the repo root: `make web-build` (build), `make test` (go + web tests),
+`make lint` (golangci-lint + eslint), `make fmt-check`.
 
-```bash
-# Compile TypeScript to JavaScript
-npx tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --skipLibCheck
-```
+## API endpoints used
 
-Or use the Makefile target:
-
-```bash
-cd ..
-make web-build
-```
-
-### Watch Mode
-
-For development, you can run TypeScript in watch mode:
-
-```bash
-cd web
-npx tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --skipLibCheck --watch
-```
-
-## Features
-
-The frontend provides a 4-step workflow:
-
-1. **Load Job Offer**: Load a job offer from URL, upload a text file, or paste text directly
-2. **Extracted Keywords**: View keywords extracted from the job offer
-3. **Skill Matching**: Match extracted keywords against skills in the database and profile
-4. **Resume Generation**: Generate and download a customized resume
-
-## API Endpoints Used
-
-- `GET /api/profiles` - List all profiles
-- `GET /api/profiles/{id}/skills` - Get profile skills
-- `POST /api/profiles/{id}/skills` - Add skill to profile
-- `POST /api/extract-keywords` - Extract keywords from text
-- `POST /api/match` - Match profile against keywords
-- `POST /api/resume/generate` - Generate resume
-- `GET /api/skills` - Get all skills from database
-- `GET /api/health` - Health check
+- `GET /api/profiles` / `POST /api/profiles` — profiles
+- `GET /api/profiles/{id}/skills` / `POST /api/profiles/{id}/skills` — profile skills
+- `POST /api/extract-keywords` — keyword extraction
+- `GET /api/skills` — database skills
+- `POST /api/resume/generate` — resume generation
+- `GET /api/fetch-url?url=...` — fetch a job offer page
+- `GET /api/health` — health check

@@ -52,7 +52,7 @@ The frontend uses the following API endpoints:
 make build web-build
 
 # Or manually:
-make web-build       # Build TypeScript frontend
+make web-build       # Build the React frontend (Vite -> web/static/)
 make build           # Build Go backend
 
 # Start the server
@@ -94,7 +94,10 @@ Open your browser and navigate to: `http://localhost:8080`
 - Copy to clipboard
 - Start over with a new job offer
 
-## TypeScript Development
+## React Development (Vite)
+
+The frontend is a React 19 + TypeScript SPA (Tools `react` standards) in `web/`,
+built with Vite into `web/static/` (`base: /static/`, served by the Go API).
 
 ### Install Dependencies
 
@@ -106,13 +109,17 @@ npm install
 ### Build Frontend
 
 ```bash
-npx tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --skipLibCheck
+npm run build        # tsc typecheck + vite build into web/static/
+# or from the repo root:
+make web-build
 ```
 
-### Watch Mode (for development)
+### Dev Server (for development)
 
 ```bash
-npx tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --skipLibCheck --watch
+npm run dev          # Vite dev server
+npm test             # vitest unit tests
+npm run lint         # eslint (typescript-eslint + react-hooks)
 ```
 
 ## Backend Changes

@@ -31,8 +31,8 @@ security build docker-build k8s-deploy lint-report` (see `make help`-style
 
 - Backend: Go (`gorilla/mux`, SQLite via `mattn/go-sqlite3`, PostgreSQL via `lib/pq`),
   Standard Go Project Layout — entry point in `cmd/traverser-la-rue/`, code in `internal/`
-- Frontend: vanilla JavaScript/TypeScript in `web/`, compiled with `tsc` (`make web-build`),
-  served as static files from `web/static/`
+- Frontend: React 19 + TypeScript + Vite in `web/` (Tools `react` standards), built with
+  `make web-build` into `web/static/`, served as static files by the API
 - Databases: SQLite (local personal data, `SQLITE_PATH`) + PostgreSQL (skills dictionary, `SQL_DSN`)
 
 ## TDD workflow

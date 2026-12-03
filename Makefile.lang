@@ -1,9 +1,11 @@
-SETUP_CMD = go mod download && (cd web && npm ci)
+SETUP_CMD = go mod download && (cd web && npm install)
 RUN_CMD = go run ./cmd/traverser-la-rue
-TEST_CMD = go test ./...
-# --new-from-rev baselines the pre-reorg code (golangci-lint v2 only accepts
-# it as a CLI flag, not in .golangci.yml); only new issues fail the gate.
-LINT_CMD = golangci-lint run --new-from-rev=178ba4f ./... && ./web/node_modules/.bin/eslint web
+TEST_CMD = go test ./... && (cd web && npm test)
+# --new-from-rev baselines against the master branch: only issues introduced
+# by the current PR fail the gate. origin/master is used because CI clones
+# (fetch-depth: 0) only have the remote-tracking ref, and golangci-lint v2
+# only accepts --new-from-rev as a CLI flag, not in .golangci.yml.
+LINT_CMD = golangci-lint run --new-from-rev=origin/master ./... && (cd web && npx eslint .)
 FMT_CMD = golangci-lint fmt ./... && ./web/node_modules/.bin/prettier --write .
 FMT_CHECK_CMD = golangci-lint fmt --diff ./... && ./web/node_modules/.bin/prettier --check .
 SECURITY_CMD = go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./... && (cd web && npm audit --audit-level=high)
@@ -18,4 +20,4 @@ lint-report:
 	./scripts/lint-report.sh
 
 web-build:
-	cd web && npm install && npx tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --skipLibCheck
+	cd web && npm install && npm run build
