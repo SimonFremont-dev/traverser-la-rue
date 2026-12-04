@@ -112,7 +112,7 @@ func TestHandlers_HealthCheck(t *testing.T) {
 	})
 }
 
-// Test.Handlers_ServeIndex tests the serveIndex handler.
+// Test.Handlers_ServeSPA tests the serveSPA handler.
 func TestHandlers_ServeIndex(t *testing.T) {
 	t.Run("serves index.html", func(t *testing.T) {
 		svc := service.NewService(nil, nil)
@@ -121,7 +121,7 @@ func TestHandlers_ServeIndex(t *testing.T) {
 		req := httptest.NewRequest("GET", "/", nil)
 		rr := httptest.NewRecorder()
 
-		handlers.serveIndex(rr, req)
+		handlers.serveSPA(rr, req)
 
 		// We just check that it doesn't panic
 		assert.NotEqual(t, http.StatusInternalServerError, rr.Code)

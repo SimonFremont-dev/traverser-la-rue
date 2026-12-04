@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +30,8 @@ func NewHandlers(service *service.Service) *Handlers {
 
 // SetupRoutes sets up API routes
 func (h *Handlers) SetupRoutes(r *mux.Router) {
+	// Apply CORS middleware to all routes
+	r.Use(CORSMiddleware)
 	// Profile routes
 	r.HandleFunc("/api/profiles", h.listProfiles).Methods("GET")
 	r.HandleFunc("/api/profiles", h.createProfile).Methods("POST")
@@ -59,14 +62,15 @@ func (h *Handlers) SetupRoutes(r *mux.Router) {
 
 	// Health check
 	r.HandleFunc("/api/health", h.healthCheck).Methods("GET")
+	// SPA routing: serve index.html for all non-API routes
+	// This allows React Router to handle client-side routing
+	r.PathPrefix("/").HandlerFunc(h.serveSPA)
 
-	// Serve static files (frontend)
-	// Use FileServer directly for static directory
-	staticHandler := http.StripPrefix("/static/", http.FileServer(http.Dir("web/static")))
+	// Serve static files from web/dist (Vite build output) with cache headers
+	staticHandler := http.StripPrefix("/static/", CacheMiddleware(http.FileServer(http.Dir("web/dist"))))
 	r.PathPrefix("/static/").Handler(staticHandler)
 
-	// Root path serves index.html
-	r.HandleFunc("/", h.serveIndex).Methods("GET")
+
 }
 
 // listProfiles lists all profiles
@@ -315,10 +319,28 @@ func (h *Handlers) healthCheck(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// serveIndex serves the main index.html file
-func (h *Handlers) serveIndex(w http.ResponseWriter, r *http.Request) {
-	// Try to serve index.html from static directory
-	http.ServeFile(w, r, "web/static/index.html")
+// serveSPA serves index.html for all non-API routes (SPA routing).
+// This allows React Router to handle client-side navigation.
+func (h *Handlers) serveSPA(w http.ResponseWriter, r *http.Request) {
+	// Don't serve index.html for API routes
+	if strings.HasPrefix(r.URL.Path, "/api") {
+		http.NotFound(w, r)
+		return
+	}
+
+	// Try to serve the requested file from web/dist
+	// If it exists, serve it; otherwise, serve index.html for client-side routing
+	filePath := "web/dist" + r.URL.Path
+	
+	// Check if the file exists
+	if _, err := os.Stat(filePath); err == nil {
+		// File exists, serve it with cache middleware
+		CacheMiddleware(http.FileServer(http.Dir("web/dist"))).ServeHTTP(w, r)
+		return
+	}
+
+	// File doesn't exist, serve index.html for client-side routing
+	http.ServeFile(w, r, "web/dist/index.html")
 }
 
 // fetchURL fetches content from a URL
