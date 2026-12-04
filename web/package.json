@@ -8,11 +8,20 @@
     "watch": "tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --watch",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
   },
   "devDependencies": {
+    "@babel/preset-env": "^7.29.17",
+    "@babel/preset-typescript": "^7.29.17",
+    "@types/jest": "^30.0.0",
     "eslint": "^9.39.1",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
     "prettier": "^3.6.2",
+    "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"
   }
 }

@@ -73,6 +73,8 @@ jobs:
       - uses: jdx/mise-action@v2
       - run: make setup
       - run: make test
+      - name: Run tests with coverage
+        run: make test-coverage
 
   build:
     name: 6. build (artifacts + image)

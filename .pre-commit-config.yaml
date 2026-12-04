@@ -3,6 +3,7 @@
 exclude: ^(\.vibe/|\.agents/)
 
 repos:
+  # Standard pre-commit hooks
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
     hooks:
@@ -11,8 +12,33 @@ repos:
       - id: check-yaml
       - id: check-json
       - id: check-merge-conflict
+
+  # Conventional commits
   - repo: https://github.com/compilerla/conventional-pre-commit
     rev: v4.0.0
     hooks:
       - id: conventional-pre-commit
         stages: [commit-msg]
+
+  # Go formatting
+  - repo: https://github.com/dnephin/goimports
+    rev: v0.25.0
+    hooks:
+      - id: goimports
+        args: [-w, -d]
+
+  # Go linting
+  - repo: https://github.com/golangci/golangci-lint
+    rev: v1.55.2
+    hooks:
+      - id: golangci-lint
+        args: [run, --timeout=5m, --new-from-rev=HEAD~1]
+
+  # Fast Go tests (run on every commit)
+  - repo: local
+    hooks:
+      - id: go-test-fast
+        name: Run Go fast tests
+        entry: bash -c 'cd /home/simon/go/src/cv-builder && go test -short -count=1 ./internal/...'
+        language: system
+        pass_filenames: false

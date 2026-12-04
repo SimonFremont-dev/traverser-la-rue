@@ -1,4 +1,4 @@
-.PHONY: setup run test lint fmt fmt-check security build clean docker-up docker-down docker-build k8s-deploy k8s-destroy hooks env db-lint db-new db-apply db-status
+.PHONY: setup run test test-coverage lint fmt fmt-check security build clean docker-up docker-down docker-build k8s-deploy k8s-destroy hooks env db-lint db-new db-apply db-status
 
 PROJECT ?= traverser-la-rue
 DOCKER_IMAGE ?= $(PROJECT):latest
@@ -10,6 +10,7 @@ DB ?= postgres
 SETUP_CMD ?= @echo "setup: nothing configured"
 RUN_CMD ?= @echo "run: nothing configured"
 TEST_CMD ?= @echo "test: nothing configured"
+TEST_COVERAGE_CMD ?= @echo "test-coverage: nothing configured"
 LINT_CMD ?= @echo "lint: nothing configured"
 FMT_CMD ?= @echo "fmt: nothing configured"
 FMT_CHECK_CMD ?= @echo "fmt-check: nothing configured"
@@ -25,6 +26,9 @@ run:
 
 test:
 	$(TEST_CMD)
+
+test-coverage:
+	$(TEST_COVERAGE_CMD)
 
 lint:
 	$(LINT_CMD)

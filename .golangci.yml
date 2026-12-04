@@ -31,12 +31,15 @@ linters:
           - depguard
           - dupl
           - err113
+          - exhaustruct
+          - exhaustruct_v5
           - forbidigo
           - funlen
           - gocognit
           - gocyclo
           - goconst
           - gosec
+          - dupword
           - lll
           - mnd
           - nlreturn
@@ -49,6 +52,15 @@ linters:
           - wrapcheck
           - wsl
           - wsl_v5
+          - godot
+          - modernize
+          - errcheck
+          - mirror
+          - noctx
+          - testifylint
+          - unused
+          - usestdlibvars
+          - usetesting
 
 formatters:
   enable:
