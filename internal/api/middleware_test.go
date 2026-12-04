@@ -245,7 +245,7 @@ func TestCacheMiddleware(t *testing.T) {
 
 			handler.ServeHTTP(rr, req)
 
-			assert.Equal(t, "public, max-age=31536000, immutable", rr.Header().Get("Cache-Control"), 
+			assert.Equal(t, "public, max-age=31536000, immutable", rr.Header().Get("Cache-Control"),
 				"Cache header not set for "+ext)
 		}
 	})

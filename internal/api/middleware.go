@@ -15,10 +15,10 @@ func CORSMiddleware(next http.Handler) http.Handler {
 		// Allowed origins for development and production
 		// These origins are permitted to make cross-origin requests to the API
 		allowedOrigins := []string{
-			"http://localhost:5173",  // Vite dev server (primary)
-			"http://localhost:3000",  // Alternative React dev port
-			"http://127.0.0.1:5173",  // Vite dev server (IP address)
-			"http://127.0.0.1:3000",  // Alternative React dev port (IP address)
+			"http://localhost:5173", // Vite dev server (primary)
+			"http://localhost:3000", // Alternative React dev port
+			"http://127.0.0.1:5173", // Vite dev server (IP address)
+			"http://127.0.0.1:3000", // Alternative React dev port (IP address)
 		}
 
 		// Check if the incoming origin is in the allowed list

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"path/filepath"
 	"net/http"
 	"os"
 	"strconv"
@@ -69,7 +70,6 @@ func (h *Handlers) SetupRoutes(r *mux.Router) {
 	// Serve static files from web/dist (Vite build output) with cache headers
 	staticHandler := http.StripPrefix("/static/", CacheMiddleware(http.FileServer(http.Dir("web/dist"))))
 	r.PathPrefix("/static/").Handler(staticHandler)
-
 
 }
 
@@ -330,8 +330,8 @@ func (h *Handlers) serveSPA(w http.ResponseWriter, r *http.Request) {
 
 	// Try to serve the requested file from web/dist
 	// If it exists, serve it; otherwise, serve index.html for client-side routing
-	filePath := "web/dist" + r.URL.Path
-	
+	filePath := filepath.Join("web/dist", filepath.Clean(r.URL.Path))
+
 	// Check if the file exists
 	if _, err := os.Stat(filePath); err == nil {
 		// File exists, serve it with cache middleware
