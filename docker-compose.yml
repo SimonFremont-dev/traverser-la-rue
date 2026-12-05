@@ -1,16 +1,21 @@
 services:
+  # Backend + Frontend (SPA served by Go) — the full application
   app:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: traverser-la-rue-app
+    container_name: cv-builder-app
     restart: unless-stopped
     ports:
       - "8080:8080"
     environment:
       - PORT=8080
       - SQLITE_PATH=/app/data/personal.db
-      - SQL_DSN=postgres://dev:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/traverser-la-rue?sslmode=disable
+      # PostgreSQL DSN — auto-constructed from Postgres service; override via SQL_DSN in .env
+      - SQL_DSN=${SQL_DSN:-postgres://${POSTGRES_USER:-dev}:${POSTGRES_PASSWORD:-dev}@postgres:5432/${POSTGRES_DB:-traverser-la-rue}?sslmode=disable}
+    env_file:
+      - path: .env
+        required: false
     volumes:
       - ./data:/app/data
       - ./output:/app/output
@@ -18,49 +23,61 @@ services:
       postgres:
         condition: service_healthy
     networks:
-      - traverser-la-rue-network
+      - cv-builder-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/api/health || exit 1"]
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
 
-  # Frontend development service (React with Vite)
+  # Frontend dev server (Vite HMR) — activated with: docker compose --profile dev up
   frontend:
     image: node:20-alpine
-    container_name: traverser-la-rue-frontend
+    container_name: cv-builder-frontend
     working_dir: /app
     ports:
       - "5173:5173"
     volumes:
       - ./web:/app
       - /app/node_modules
-    command: sh -c "npm install && npm run dev"
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
     environment:
       - NODE_ENV=development
-      - VITE_API_BASE_URL=http://localhost:8080
+      - VITE_API_BASE=/api
+      - VITE_PROXY_TARGET=http://app:8080
+    depends_on:
+      app:
+        condition: service_healthy
     networks:
-      - traverser-la-rue-network
+      - cv-builder-network
     profiles:
       - dev
 
+  # PostgreSQL — shared skills database (ESCO, O*NET)
   postgres:
-    image: postgres:16
-    container_name: traverser-la-rue-postgres
+    image: postgres:16-alpine
+    container_name: cv-builder-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: traverser-la-rue
-      POSTGRES_USER: dev
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-traverser-la-rue}
+      POSTGRES_USER: ${POSTGRES_USER:-dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
     ports:
       - "5432:5432"
     networks:
-      - traverser-la-rue-network
+      - cv-builder-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dev -d traverser-la-rue"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-dev} -d $${POSTGRES_DB:-traverser-la-rue}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
 networks:
-  traverser-la-rue-network:
+  cv-builder-network:
     driver: bridge
 
 volumes:

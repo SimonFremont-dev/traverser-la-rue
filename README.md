@@ -12,7 +12,7 @@ job posting, and the API filters your profile to keep only what matters for that
 - **Backend**: Go (`gorilla/mux`) — Standard Go Project Layout (`cmd/`, `internal/`)
 - **Frontend**: React 18 + TypeScript + Vite + Tailwind CSS + Zustand in `web/`, served as static files from `web/dist/`
 - **Databases**: SQLite (personal data) + PostgreSQL (ESCO/O*NET skills dictionary)
-- **Infra**: docker-compose (app + postgres), Atlas for migrations
+- **Infra**: docker-compose (app + postgres + optional frontend dev server), Atlas for migrations
 
 ## Project Structure
 
@@ -32,23 +32,54 @@ Do not create a `src/` directory. See [docs/spec.md](docs/spec.md) for the full 
 
 ## Quick Start
 
-### With Docker (recommended)
+### With Docker Compose (recommended)
+
+The entire project — Go backend, React frontend, and PostgreSQL — launches with one command.
+All environment variables have sensible defaults, so no `.env` file is required.
 
 ```sh
-make env          # create .env from .env*.example templates (gitignored)
-make docker-up    # app + postgres via docker-compose
+make docker-up    # or: docker compose up -d --build
 ```
 
-The app (backend + built frontend) is available at `http://localhost:8080`,
-the API at `http://localhost:8080/api/...` (see [docs/api.md](docs/api.md)).
+| Service    | URL                               |
+| ---------- | --------------------------------- |
+| App (SPA + API) | http://localhost:8080        |
+| API        | http://localhost:8080/api/... (see [docs/api.md](docs/api.md)) |
+| Health     | http://localhost:8080/api/health |
+| PostgreSQL | localhost:5432                    |
 
-### Local Development
+Stop everything:
+
+```sh
+make docker-down  # or: docker compose down
+```
+
+### Docker Compose — Development Mode (frontend hot reload)
+
+Adds a Vite dev server on port 5173 with HMR, proxying `/api/*` to the backend container:
+
+```sh
+make docker-dev   # or: docker compose --profile dev up -d --build
+```
+
+| Service            | URL                   |
+| ------------------ | --------------------- |
+| Frontend (Vite)    | http://localhost:5173 |
+| Backend API        | http://localhost:8080 |
+
+Tail logs from all services:
+
+```sh
+make docker-logs  # or: docker compose logs -f
+```
+
+### Local Development (no Docker)
 
 **Backend:**
 
 ```sh
 make setup        # download Go + npm dependencies
-make env          # create .env from the .env*.example templates
+make env          # create .env from the .env*.example templates (optional, has defaults)
 make run          # run the API on :8080 (PORT, SQLITE_PATH, SQL_DSN via .env)
 ```
 
@@ -57,12 +88,6 @@ make run          # run the API on :8080 (PORT, SQLITE_PATH, SQL_DSN via .env)
 ```sh
 cd web
 npm run dev       # Vite dev server on http://localhost:5173 (proxies /api to :8080)
-```
-
-Or with docker-compose (frontend only, backend still local):
-
-```sh
-docker compose --profile dev up -d frontend
 ```
 
 ### All Make Targets
@@ -85,10 +110,35 @@ make web-fmt        # format frontend with prettier
 make web-fmt-check  # check frontend formatting
 make clean          # remove build artifacts
 make docker-build   # build the Docker image
-make docker-up      # start app + postgres
-make docker-down    # stop containers
-make env            # create .env from templates
+make docker-up      # launch entire project: app + postgres (zero-config)
+make docker-dev     # launch with frontend Vite dev server (HMR on :5173)
+make docker-down    # stop all containers
+make docker-logs    # tail logs from all services
+make env            # create .env from templates (optional — defaults work without it)
 ```
+
+## Docker Architecture
+
+```
+┌─────────────────────────────────────────┐
+│  cv-builder-app (:8080)                 │
+│  ├── Go backend (REST API)              │
+│  ├── React SPA (served from web/dist)   │
+│  └── SQLite (bind mount: ./data)        │
+│       │                                 │
+│       ▼                                 │
+│  cv-builder-postgres (:5432)            │
+│  └── PostgreSQL 16 (skills DB)          │
+│       migrations auto-applied on init   │
+└─────────────────────────────────────────┘
+
+  [--profile dev only]
+  cv-builder-frontend (:5173)
+  └── Vite HMR → proxies /api → app:8080
+```
+
+The `Dockerfile` is a three-stage build: Go compile → Vite frontend build → minimal Alpine runtime.
+See [docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md) for full details (env vars, volumes, troubleshooting).
 
 ## Frontend
 
@@ -99,7 +149,7 @@ See [web/README.md](web/README.md) for frontend-specific commands (dev server, b
 - [docs/spec.md](docs/spec.md) — project spec (language, framework, databases, deployment)
 - [docs/api.md](docs/api.md) — HTTP API endpoints
 - [docs/user-guide.md](docs/user-guide.md) — end-user guide
-- [docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md) — Docker setup
+- [docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md) — Docker Compose setup, env vars, troubleshooting
 - [docs/database.md](docs/database.md) — database management (Atlas)
 - [docs/features/react-frontend-verification.md](docs/features/react-frontend-verification.md) — frontend quality gates
 - [PIPELINE.md](PIPELINE.md) — CI/CD merge gates

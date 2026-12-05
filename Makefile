@@ -1,4 +1,4 @@
-.PHONY: setup run test test-coverage lint fmt fmt-check security build clean docker-up docker-down docker-build k8s-deploy k8s-destroy hooks env db-lint db-new db-apply db-status
+.PHONY: setup run test test-coverage lint fmt fmt-check security build clean docker-up docker-down docker-dev docker-build docker-logs k8s-deploy k8s-destroy hooks env db-lint db-new db-apply db-status
 
 PROJECT ?= traverser-la-rue
 DOCKER_IMAGE ?= $(PROJECT):latest
@@ -48,14 +48,23 @@ build:
 clean:
 	$(CLEAN_CMD)
 
+# Launch the entire project (backend + frontend SPA + PostgreSQL)
 docker-up:
-	docker compose up -d
+	docker compose up -d --build
 
+# Stop all containers
 docker-down:
 	docker compose down
 
+# Launch with the frontend dev server (Vite HMR on :5173)
+docker-dev:
+	docker compose --profile dev up -d --build
+
 docker-build:
 	docker build -t $(DOCKER_IMAGE) .
+
+docker-logs:
+	docker compose logs -f
 
 k8s-deploy:
 	kubectl apply -k deployments/overlays/$(KUSTOMIZE_ENV)

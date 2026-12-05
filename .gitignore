@@ -8,6 +8,7 @@
 # Build output
 /bin/
 /dist/
+traverser-la-rue
 
 # Test binary, built with `go test -c`
 *.test

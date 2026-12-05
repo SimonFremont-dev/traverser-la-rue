@@ -1,145 +1,127 @@
-# Docker Setup for CV Builder Backend
+# Docker Setup for CV Builder
 
-This document describes the Docker setup for the CV Builder backend API.
+This document describes how to launch the entire CV Builder project using Docker Compose.
 
-## What Was Created
+## Quick Start
 
-### Directory Structure
-
+```bash
+# Launch the entire project (backend + frontend + PostgreSQL)
+docker compose up -d --build
+# or via Makefile:
+make docker-up
 ```
-traverser-la-rue/
-├── cmd/traverser-la-rue/
-│   └── main.go                 # Application entry point
-├── internal/
-│   ├── api/                    # HTTP API handlers
-│   ├── config/                 # Configuration management
-│   ├── keyword/                # Keyword extraction logic
-│   ├── models/                 # Data models
-│   ├── repository/             # Database access (SQLite + PostgreSQL)
-│   └── service/                # Business logic
-├── web/                        # Frontend, served as static files
-├── migrations/                 # SQL migrations (Atlas)
-├── Dockerfile                  # Multi-stage build for Go application
-├── .dockerignore               # Files to exclude from Docker build
-├── go.mod / go.sum             # Go module dependencies
-└── docker-compose.yml          # Multi-container orchestration (app + postgres)
+
+Then open:
+
+| Service    | URL                       |
+| ---------- | ------------------------- |
+| Frontend   | http://localhost:8080     |
+| API        | http://localhost:8080/api |
+| Health     | http://localhost:8080/api/health |
+| PostgreSQL | localhost:5432            |
+
+```bash
+# Stop everything
+docker compose down
+# or:
+make docker-down
 ```
+
+## Development Mode (Frontend HMR)
+
+To run the Vite dev server with hot module reload alongside the backend:
+
+```bash
+docker compose --profile dev up -d --build
+# or:
+make docker-dev
+```
+
+| Service            | URL                   |
+| ------------------ | --------------------- |
+| Frontend (Vite)    | http://localhost:5173 |
+| Backend API        | http://localhost:8080 |
+
+The Vite dev server proxies `/api/*` requests to the `app` container (`http://app:8080`) inside the Docker network.
 
 ## Architecture
 
 ### Containers
 
-1. **Backend API** (`traverser-la-rue-app`)
-   - Go 1.21 application
-   - Exposes REST API on port 8080
-   - Uses SQLite for personal data storage
-   - Connects to PostgreSQL for job data with ESCO & O*NET dictionaries
-   - Built with multi-stage Docker build for minimal image size
-
-2. **PostgreSQL Database** (`traverser-la-rue-postgres`)
-   - PostgreSQL 15 Alpine
-   - Stores job offers, ESCO skills, O*NET skills, and matching data
-   - Persistent volume for data storage
-   - Health checks configured
-
-### Database Structure
-
-The PostgreSQL database contains:
-
-- **ESCO Skills**: `esco_skills` - European Skills/Competences taxonomy
-- **O\*NET Skills**: `onet_skills` - US Occupational Information Network taxonomy
-- **Skill Categories**: `skill_categories` - Classification system
-- **Keyword Mappings**: `keyword_skill_map` - Maps extracted keywords to standardized skills
-- **Skill Synonyms**: `skill_synonyms` - Alternative names for skills
-- **Profiles**: `profiles` - User profiles
-- **Job Offers**: `job_offers` - Job postings to match against
-- **Matching Results**: `match_results` - Results of profile-job matching
-
-See `migrations/001_initial_schema.sql` for full schema definition.
-
-### Data Flow
-
 ```
-Frontend (Future) → HTTP Requests → Backend API
-                                      │
-                                      ├── SQLite (local file)
-                                      │     └── Personal data (profiles, skills, experience, education)
-                                      │
-                                      └── PostgreSQL (networked)
-                                            └── Job offers, keywords, matches
+┌─────────────────────────────────────────┐
+│  cv-builder-app (port 8080)             │
+│  ├── Go backend (REST API)              │
+│  ├── React SPA (served from web/dist)   │
+│  └── SQLite (mounted: ./data)           │
+│       │                                 │
+│       ▼                                 │
+│  cv-builder-postgres (port 5432)        │
+│  └── PostgreSQL 16 (skills database)    │
+│       migrations auto-applied on init   │
+└─────────────────────────────────────────┘
+
+  [dev profile only]
+  cv-builder-frontend (port 5173)
+  └── Vite dev server → proxies /api → app:8080
 ```
 
-## Features Implemented
+### Services
 
-### 1. Profile Management
+1. **app** (`cv-builder-app`) — The full application
+   - Multi-stage Docker build: Go backend + React frontend compiled into one image
+   - Go server serves the React SPA from `web/dist` and the REST API on port 8080
+   - SQLite for personal data (profiles, resumes) — persisted via `./data` bind mount
+   - Connects to PostgreSQL for shared skills data (ESCO, O*NET)
 
-- Create, read, update profiles
-- Store skills, experience, and education
-- Persistent in SQLite database
+2. **postgres** (`cv-builder-postgres`) — PostgreSQL 16 Alpine
+   - Stores standardized skills, sources, types
+   - Migrations in `./migrations/` auto-applied on first init via `docker-entrypoint-initdb.d`
+   - Persistent named volume `postgres_data`
 
-### 2. Keyword Extraction
+3. **frontend** (`cv-builder-frontend`) — Dev-only (profile: `dev`)
+   - Node 20 + Vite dev server on port 5173 with HMR
+   - Proxies `/api` to `http://app:8080` (configurable via `VITE_PROXY_TARGET`)
 
-- Extracts technical keywords from text
-- Identifies programming languages, tools, frameworks, databases, etc.
-- Filters out common non-technical words
-- Returns clean list of keywords
+### Networks
 
-### 3. Skill Matching
+- **cv-builder-network**: Custom bridge network connecting all services
 
-- Compares extracted keywords against profile skills
-- Identifies matched skills
-- Identifies missing skills
-- Returns comprehensive matching results
+### Volumes
 
-### 4. Resume Generation
+| Volume / Mount       | Purpose                                  |
+| -------------------- | ---------------------------------------- |
+| `./data:/app/data`   | SQLite database (persistent on host)     |
+| `./output:/app/output` | Generated resumes (persistent on host) |
+| `postgres_data`      | PostgreSQL data (Docker-managed)         |
+| `./migrations:/docker-entrypoint-initdb.d:ro` | Auto-run SQL migrations on PG init |
 
-- Generates simple text-based resumes
-- Includes matched skills prominently
-- Shows other profile skills
-- Optionally includes unmatched keywords as suggestions
+## Environment Variables
 
-### 5. Job Offer Processing
+All variables have sensible defaults — the project works with **zero configuration**.
+Override by creating a `.env` file (`make env` scaffolds one from examples).
 
-- Accepts job offer text
-- Extracts keywords automatically
-- Matches against profile
-- Generates resume with matched skills
+| Variable             | Default       | Description                          |
+| -------------------- | ------------- | ------------------------------------ |
+| `POSTGRES_DB`        | `traverser-la-rue` | PostgreSQL database name       |
+| `POSTGRES_USER`      | `dev`         | PostgreSQL user                      |
+| `POSTGRES_PASSWORD`  | `dev`         | PostgreSQL password                  |
+| `SQL_DSN`            | auto-constructed from Postgres vars | PostgreSQL connection string for the app |
+| `PORT`               | `8080`        | Backend HTTP port                    |
+| `SQLITE_PATH`        | `/app/data/personal.db` | SQLite file path          |
+| `VITE_PROXY_TARGET`  | `http://localhost:8080` (local) / `http://app:8080` (Docker dev) | Vite dev proxy target |
 
-## API Endpoints
+## Makefile Targets
 
-| Method | Endpoint                    | Description                                  |
-| ------ | --------------------------- | -------------------------------------------- |
-| GET    | `/api/profiles`             | List all profiles                            |
-| POST   | `/api/profiles`             | Create a new profile                         |
-| GET    | `/api/profiles/{id}`        | Get a specific profile                       |
-| PUT    | `/api/profiles/{id}`        | Update a profile                             |
-| GET    | `/api/profiles/{id}/skills` | List skills for a profile                    |
-| POST   | `/api/profiles/{id}/skills` | Add a skill to a profile                     |
-| POST   | `/api/extract-keywords`     | Extract keywords from text                   |
-| POST   | `/api/match`                | Match profile against keywords               |
-| POST   | `/api/resume/generate`      | Generate a resume                            |
-| POST   | `/api/job-offers/process`   | Process job offer (extract, match, generate) |
-| GET    | `/api/health`               | Health check                                 |
+| Target          | Command                                              |
+| --------------- | ---------------------------------------------------- |
+| `make docker-up`   | Launch entire project (app + postgres)            |
+| `make docker-dev`  | Launch with frontend dev server (Vite HMR)        |
+| `make docker-down` | Stop all containers                               |
+| `make docker-logs` | Tail logs from all services                       |
+| `make docker-build`| Build the Docker image manually                   |
 
-## Usage
-
-### Starting the Services
-
-```bash
-# Navigate to project root
-cd traverser-la-rue
-
-# Start all containers
-docker-compose up -d
-
-# View logs
-docker-compose logs -f app
-
-# Stop all containers
-docker-compose down
-```
-
-### Testing the API
+## Testing the API
 
 ```bash
 # Health check
@@ -150,189 +132,35 @@ curl -X POST http://localhost:8080/api/extract-keywords \
   -H "Content-Type: application/json" \
   -d '{"text": "We need a Go developer with Docker and Kubernetes experience"}'
 
-# Process a job offer
-curl -X POST "http://localhost:8080/api/job-offers/process?profile_id=1" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "title": "Backend Developer",
-    "company": "Tech Corp",
-    "description": "We need a Go developer with Kubernetes experience",
-    "requirements": "5+ years Go, Docker, Kubernetes"
-  }'
-```
-
-## Environment Variables
-
-### Backend Container
-
-| Variable      | Description                  | Default                                                                            |
-| ------------- | ---------------------------- | ---------------------------------------------------------------------------------- |
-| `PORT`        | HTTP server port             | 8080                                                                               |
-| `SQLITE_PATH` | SQLite database path         | /app/data/personal.db                                                              |
-| `SQL_DSN`     | PostgreSQL connection string | postgres://dev:${POSTGRES_PASSWORD}@postgres:5432/traverser-la-rue?sslmode=disable |
-
-### PostgreSQL Container
-
-| Variable            | Description       | Default                          |
-| ------------------- | ----------------- | -------------------------------- |
-| `POSTGRES_DB`       | Database name     | traverser-la-rue                 |
-| `POSTGRES_USER`     | Database user     | dev                              |
-| `POSTGRES_PASSWORD` | Database password | ${POSTGRES_PASSWORD} (from .env) |
-
-## Volumes
-
-1. **SQLite Data**: `./data:/app/data`
-   - Persists personal data across container restarts
-   - Contains the SQLite database file
-
-2. **Output Files**: `./output:/app/output`
-   - Stores generated resumes
-   - Accessible from host machine
-
-3. **PostgreSQL Data**: `postgres_data:/var/lib/postgresql/data`
-   - Named volume for PostgreSQL data
-   - Managed by Docker
-   - Persists across container restarts
-
-## Network
-
-- **traverser-la-rue-network**: Custom bridge network
-  - Connects backend and postgres containers
-  - Allows containers to communicate using service names
-  - Isolated from host network
-
-## Building the Backend Locally
-
-```bash
-# From the project root
-
-# Initialize dependencies
-go mod download
-
-# Build the application
-make build
-
-# Run with environment variables
-SQLITE_PATH=./data/personal.db PORT=8080 ./bin/traverser-la-rue
+# List profiles
+curl http://localhost:8080/api/profiles
 ```
 
 ## Dockerfile Details
 
-The Dockerfile uses a **multi-stage build**:
+The Dockerfile uses a **three-stage build**:
 
-1. **Builder Stage** (`golang:1.26-alpine`)
-   - Downloads Go dependencies
-   - Compiles the application with `CGO_ENABLED=1` (CGO required by mattn/go-sqlite3)
-   - Produces a minimal binary
-
-2. **Runtime Stage** (`alpine:3.20`)
-   - Uses lightweight Alpine Linux
-   - Copies only the compiled binary
-   - Adds CA certificates for HTTPS support
-   - Creates necessary directories
-   - Sets up health checks
-
-This results in a **small (~15MB) production-ready container image**.
-
-## Database Schema
-
-### SQLite Tables
-
-- **profiles**: User profiles (id, name, email, timestamps)
-- **skills**: Profile skills (id, profile_id, name, category, proficiency, years)
-- **experience**: Work experience (id, profile_id, company, position, dates, description)
-- **education**: Education history (id, profile_id, institution, degree, field, dates, gpa)
-- **job_offers**: Processed job offers (id, title, company, description, requirements, location)
-- **keywords**: Extracted keywords (id, job_offer_id, keyword, category)
-- **resumes**: Generated resumes (id, profile_id, job_offer_id, content, format, created_at)
-
-### Indexes
-
-Indexes are created for:
-
-- Profile email (unique)
-- Skill names
-- Profile IDs on all related tables
-- Keywords for fast searching
-
-## Future Evolution
-
-The backend is designed to be easily extended:
-
-### Adding SQL Database Support
-
-- Create `repository/sql_repository.go`
-- Implement the same interface as SQLite repository
-- Update service to use both repositories
-- Configure connection in `main.go`
-
-### Adding New API Endpoints
-
-- Add new handler functions in `internal/api/handlers.go`
-- Add new routes in `SetupRoutes` method
-- Add corresponding service methods
-
-### Adding Authentication
-
-- Add middleware for JWT validation
-- Protect sensitive endpoints
-- Add user authentication endpoints
-
-### Adding More Output Formats
-
-- Extend `GenerateResume` to support PDF, DOCX, HTML
-- Add new format-specific generators
-- Update API to accept format parameter
+1. **go-build** (`golang:1.26-alpine`) — Compiles the Go backend with CGO enabled (required by `mattn/go-sqlite3`)
+2. **frontend-build** (`node:20-alpine`) — Installs npm deps and builds the React app with Vite
+3. **runtime** (`alpine:3.20`) — Minimal image with the Go binary + built frontend assets
 
 ## Troubleshooting
 
-### Common Issues
-
-1. **Docker Build Fails**
-   - Check Go module dependencies: `go mod tidy`
-   - Verify Go version (1.26 required)
-   - Check Dockerfile syntax
-
-2. **Database Connection Fails**
-   - Verify PostgreSQL container is running: `docker-compose ps`
-   - Check PostgreSQL logs: `docker-compose logs postgres`
-   - Test connection manually
-
-3. **SQLite Permission Issues**
-   - Ensure volume mount has correct permissions
-   - Check container file permissions: `docker exec traverser-la-rue-app ls -la /app/data`
-   - May need to adjust host directory permissions
-
-4. **Port Conflicts**
-   - Port 8080 or 5432 may already be in use
-   - Change ports in docker-compose.yml
-   - Or stop conflicting services
+| Issue | Solution |
+| ----- | -------- |
+| Port 8080/5432 already in use | Change ports in `docker-compose.yml` |
+| `docker compose up` fails on missing `.env` | Not needed — defaults are built in. Create `.env` only to customize |
+| Frontend shows API errors in dev mode | Ensure `VITE_PROXY_TARGET=http://app:8080` is set (default in compose) |
+| PostgreSQL not accepting connections | Wait for healthcheck: `docker compose ps` should show `healthy` |
+| SQLite permission errors | Check `./data` directory permissions on host |
 
 ### Debug Commands
 
 ```bash
-# View running containers
-docker-compose ps
-
-# View container logs
-docker-compose logs app
-
-# Enter backend container
-docker exec -it traverser-la-rue-app sh
-
-# Test database connection from backend container
-docker exec -it traverser-la-rue-app nc -zv postgres 5432
-
-# Check SQLite database
-docker exec -it traverser-la-rue-app sqlite3 /app/data/personal.db ".tables"
+docker compose ps                          # List running containers
+docker compose logs -f app                 # Backend logs
+docker compose logs -f postgres            # Database logs
+docker compose --profile dev logs -f frontend  # Vite dev logs
+docker exec -it cv-builder-app sh          # Enter app container
+docker exec -it cv-builder-postgres psql -U dev -d traverser-la-rue  # Query DB
 ```
-
-## Next Steps
-
-1. **Test the backend**: Start containers and verify API endpoints
-2. **Add frontend**: Create frontend service in docker-compose
-3. **Implement SQL repository**: Add PostgreSQL data access
-4. **Add authentication**: Secure API endpoints
-5. **Add more features**: PDF generation, better matching algorithms
-6. **Add tests**: Unit and integration tests
-7. **Add monitoring**: Prometheus metrics, health checks
