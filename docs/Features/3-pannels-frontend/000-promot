@@ -20,8 +20,6 @@ with possibly:
 
 ## 1 - main pannel 
 
-### General purpose
-
 The main pannel is meant to allow the user to
 create and update its profile information. 
 
@@ -34,6 +32,15 @@ using a second pannel.
 
 At the bottom of the main pannel, a save button
 allows to save all the information.
+
+Once a job offer is loaded the common skills are
+highlighted in the main pannel and checkboxes appear
+next to each experience to choose whether or not
+to set the experience in the final resume content. 
+
+A button on the bottom allows to export the final
+resume data. The data is ordered by experience,
+education and projects in separate sections. 
 
 ## 2 - skill pannel
 
@@ -53,7 +60,9 @@ either using a job offer link or pasting a text.
 
 It is open on the left of the main pannel and allows
 to load the offer. 
-Once the offer is loaded 
+Once the offer is loaded then the user can press
+a button to match his informations with the job
+offer. 
 
 
 
