@@ -11,7 +11,7 @@ import (
 // TestCORSMiddleware tests the CORS middleware functionality.
 func TestCORSMiddleware(t *testing.T) {
 	t.Run("adds CORS headers for OPTIONS request with allowed origin", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -33,7 +33,7 @@ func TestCORSMiddleware(t *testing.T) {
 	})
 
 	t.Run("adds CORS headers for GET request with allowed origin", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -50,7 +50,7 @@ func TestCORSMiddleware(t *testing.T) {
 	})
 
 	t.Run("adds CORS headers for POST request with allowed origin", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -66,7 +66,7 @@ func TestCORSMiddleware(t *testing.T) {
 	})
 
 	t.Run("adds CORS headers for PUT request with allowed origin", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -81,7 +81,7 @@ func TestCORSMiddleware(t *testing.T) {
 	})
 
 	t.Run("adds CORS headers for DELETE request with allowed origin", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -96,7 +96,7 @@ func TestCORSMiddleware(t *testing.T) {
 	})
 
 	t.Run("allows 127.0.0.1:5173 origin", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -111,7 +111,7 @@ func TestCORSMiddleware(t *testing.T) {
 	})
 
 	t.Run("allows 127.0.0.1:3000 origin", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -126,7 +126,7 @@ func TestCORSMiddleware(t *testing.T) {
 	})
 
 	t.Run("allows localhost:3000 origin", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -141,7 +141,7 @@ func TestCORSMiddleware(t *testing.T) {
 	})
 
 	t.Run("does not add CORS origin header for unauthorized origin", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -157,7 +157,7 @@ func TestCORSMiddleware(t *testing.T) {
 	})
 
 	t.Run("handles missing origin header", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -172,7 +172,7 @@ func TestCORSMiddleware(t *testing.T) {
 	})
 
 	t.Run("handles preflight request without allowed origin", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -189,7 +189,7 @@ func TestCORSMiddleware(t *testing.T) {
 	})
 
 	t.Run("preflight request sets correct max age", func(t *testing.T) {
-		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -208,7 +208,7 @@ func TestCORSMiddleware(t *testing.T) {
 // TestCacheMiddleware tests the cache middleware functionality.
 func TestCacheMiddleware(t *testing.T) {
 	t.Run("adds cache headers for JS files", func(t *testing.T) {
-		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -221,7 +221,7 @@ func TestCacheMiddleware(t *testing.T) {
 	})
 
 	t.Run("adds cache headers for CSS files", func(t *testing.T) {
-		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -234,7 +234,7 @@ func TestCacheMiddleware(t *testing.T) {
 	})
 
 	t.Run("adds cache headers for image files", func(t *testing.T) {
-		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -251,7 +251,7 @@ func TestCacheMiddleware(t *testing.T) {
 	})
 
 	t.Run("adds cache headers for font files", func(t *testing.T) {
-		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -268,7 +268,7 @@ func TestCacheMiddleware(t *testing.T) {
 	})
 
 	t.Run("adds no-cache headers for HTML files", func(t *testing.T) {
-		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -283,7 +283,7 @@ func TestCacheMiddleware(t *testing.T) {
 	})
 
 	t.Run("adds no-cache headers for root path", func(t *testing.T) {
-		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
@@ -296,7 +296,7 @@ func TestCacheMiddleware(t *testing.T) {
 	})
 
 	t.Run("does not add cache headers for API routes", func(t *testing.T) {
-		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler := CacheMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 

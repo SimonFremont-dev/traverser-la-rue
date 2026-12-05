@@ -1,6 +1,6 @@
 /**
  * Type Tests
- * Validate TypeScript types and interfaces
+ * Validate TypeScript types and interfaces match the actual definitions
  */
 
 import { describe, it, expect } from 'vitest';
@@ -26,6 +26,8 @@ import type {
   ListSkillsResponse,
   UrlFetchResponse,
   HealthCheckResponse,
+  WorkflowStep,
+  ToastNotification,
 } from './index';
 
 describe('Type Tests', () => {
@@ -34,28 +36,24 @@ describe('Type Tests', () => {
       const profile: Profile = {
         id: 1,
         name: 'Test Profile',
-        title: 'Software Engineer',
-        summary: 'Test summary',
+        email: 'test@example.com',
         created_at: '2024-01-01T00:00:00Z',
         updated_at: '2024-01-01T00:00:00Z',
       };
       expect(profile).toBeDefined();
       expect(profile.id).toBe(1);
       expect(profile.name).toBe('Test Profile');
-      expect(profile.title).toBe('Software Engineer');
+      expect(profile.email).toBe('test@example.com');
     });
 
-    it('should have optional fields with undefined', () => {
+    it('should allow optional fields to be omitted', () => {
       const profile: Profile = {
         id: 1,
         name: 'Test',
-        title: 'Test',
-        summary: 'Test',
-        created_at: '2024-01-01T00:00:00Z',
-        updated_at: '2024-01-01T00:00:00Z',
-        // Optional fields can be omitted or undefined
+        email: 'test@test.com',
       };
       expect(profile).toBeDefined();
+      expect(profile.skills).toBeUndefined();
     });
   });
 
@@ -63,28 +61,28 @@ describe('Type Tests', () => {
     it('should have all required fields', () => {
       const skill: Skill = {
         id: 1,
+        source_id: 1,
+        type_id: 1,
         name: 'Go',
         description: 'Go programming language',
-        source: 'ESCO',
-        skill_type: 'Programming',
-        created_at: '2024-01-01T00:00:00Z',
       };
       expect(skill).toBeDefined();
       expect(skill.id).toBe(1);
       expect(skill.name).toBe('Go');
-      expect(skill.source).toBe('ESCO');
+      expect(skill.source_id).toBe(1);
     });
 
-    it('should have optional fields', () => {
+    it('should allow transient fields', () => {
       const skill: Skill = {
         id: 1,
+        source_id: 1,
+        type_id: 1,
         name: 'Go',
-        description: 'Go programming language',
-        source: 'ESCO',
-        skill_type: 'Programming',
-        // created_at and updated_at are optional
+        source_name: 'ESCO',
+        type_name: 'Programming',
       };
-      expect(skill).toBeDefined();
+      expect(skill.source_name).toBe('ESCO');
+      expect(skill.type_name).toBe('Programming');
     });
   });
 
@@ -92,29 +90,25 @@ describe('Type Tests', () => {
     it('should have all required fields', () => {
       const profileSkill: ProfileSkill = {
         id: 1,
-        profile_id: 1,
         skill_id: 1,
-        skill_name: 'Go',
-        level: 'Expert',
-        experience_years: 5,
+        proficiency: 'Expert',
+        years_experience: 5,
       };
       expect(profileSkill).toBeDefined();
-      expect(profileSkill.profile_id).toBe(1);
-      expect(profileSkill.skill_id).toBe(1);
-      expect(profileSkill.level).toBe('Expert');
+      expect(profileSkill.proficiency).toBe('Expert');
+      expect(profileSkill.years_experience).toBe(5);
     });
 
-    it('should have optional fields', () => {
+    it('should allow optional transient fields', () => {
       const profileSkill: ProfileSkill = {
         id: 1,
-        profile_id: 1,
         skill_id: 1,
+        proficiency: 'Advanced',
+        years_experience: 3,
         skill_name: 'Go',
-        level: 'Expert',
-        experience_years: 5,
-        // description, last_used, created_at are optional
+        source_name: 'ESCO',
       };
-      expect(profileSkill).toBeDefined();
+      expect(profileSkill.skill_name).toBe('Go');
     });
   });
 
@@ -122,26 +116,24 @@ describe('Type Tests', () => {
     it('should have all required fields', () => {
       const jobOffer: JobOffer = {
         id: 1,
-        text: 'We are hiring a Senior Developer',
         title: 'Senior Developer',
         company: 'Tech Company',
+        description: 'We are hiring',
         location: 'San Francisco',
         source: 'LinkedIn',
-        created_at: '2024-01-01T00:00:00Z',
       };
       expect(jobOffer).toBeDefined();
-      expect(jobOffer.text).toBe('We are hiring a Senior Developer');
+      expect(jobOffer.title).toBe('Senior Developer');
       expect(jobOffer.company).toBe('Tech Company');
     });
 
-    it('should have optional fields', () => {
+    it('should allow optional fields', () => {
       const jobOffer: JobOffer = {
         id: 1,
-        text: 'Job description',
         title: 'Developer',
-        // company, location, source, created_at are optional
+        raw_content: 'Full job description text',
       };
-      expect(jobOffer).toBeDefined();
+      expect(jobOffer.raw_content).toBe('Full job description text');
     });
   });
 
@@ -152,16 +144,6 @@ describe('Type Tests', () => {
       };
       expect(request).toBeDefined();
       expect(request.text).toBe('Go Python Docker Kubernetes');
-    });
-
-    it('should have optional fields', () => {
-      const request: KeywordExtractionRequest = {
-        text: 'Test text',
-        language: 'en',
-        max_keywords: 10,
-        min_length: 3,
-      };
-      expect(request).toBeDefined();
     });
   });
 
@@ -186,42 +168,54 @@ describe('Type Tests', () => {
       expect(request.keywords).toEqual(['Go', 'Python', 'Docker']);
     });
 
-    it('should have optional fields', () => {
+    it('should allow optional job_offer_id', () => {
       const request: MatchRequest = {
         profile_id: 1,
         keywords: ['Go'],
-        skill_source: 'ESCO',
-        min_confidence: 0.5,
+        job_offer_id: 5,
       };
-      expect(request).toBeDefined();
+      expect(request.job_offer_id).toBe(5);
     });
   });
 
   describe('MatchedSkill', () => {
     it('should have all required fields', () => {
       const matchedSkill: MatchedSkill = {
+        profile_skill_id: 1,
         skill_id: 1,
         skill_name: 'Go',
-        match_type: 'Exact',
-        confidence: 0.95,
-        source: 'ESCO',
+        match_score: 0.95,
+        match_type: 'exact',
       };
       expect(matchedSkill).toBeDefined();
-      expect(matchedSkill.skill_id).toBe(1);
-      expect(matchedSkill.match_type).toBe('Exact');
+      expect(matchedSkill.match_score).toBe(0.95);
+      expect(matchedSkill.match_type).toBe('exact');
     });
   });
 
   describe('MatchResponse', () => {
-    it('should have all required fields', () => {
+    it('should have required fields', () => {
       const response: MatchResponse = {
-        profile_id: 1,
         matched_skills: [],
         unmatched_keywords: ['Unknown'],
+        missing_skills: [],
       };
       expect(response).toBeDefined();
-      expect(response.profile_id).toBe(1);
       expect(response.matched_skills).toEqual([]);
+      expect(response.unmatched_keywords).toEqual(['Unknown']);
+    });
+
+    it('should allow optional profile and scores', () => {
+      const response: MatchResponse = {
+        profile: { id: 1, name: 'Test', email: 'test@test.com' },
+        matched_skills: [],
+        unmatched_keywords: [],
+        missing_skills: [],
+        match_score: 0.85,
+        match_grade: 'A',
+      };
+      expect(response.match_score).toBe(0.85);
+      expect(response.match_grade).toBe('A');
     });
   });
 
@@ -234,14 +228,15 @@ describe('Type Tests', () => {
       expect(request.profile_id).toBe(1);
     });
 
-    it('should have optional fields', () => {
+    it('should allow optional fields', () => {
       const request: ResumeGenerationRequest = {
         profile_id: 1,
         keywords: ['Go', 'Python'],
         job_offer_id: 1,
-        format: 'text',
+        include_unmatched: true,
       };
-      expect(request).toBeDefined();
+      expect(request.keywords).toEqual(['Go', 'Python']);
+      expect(request.include_unmatched).toBe(true);
     });
   });
 
@@ -261,10 +256,7 @@ describe('Type Tests', () => {
         data: {
           id: 1,
           name: 'Test',
-          title: 'Test',
-          summary: 'Test',
-          created_at: '2024-01-01T00:00:00Z',
-          updated_at: '2024-01-01T00:00:00Z',
+          email: 'test@test.com',
         },
       };
       expect(profileResponse.data.id).toBe(1);
@@ -294,6 +286,7 @@ describe('Type Tests', () => {
       };
       expect(source).toBeDefined();
       expect(source.name).toBe('ESCO');
+      expect(source.is_official).toBe(true);
     });
   });
 
@@ -309,63 +302,66 @@ describe('Type Tests', () => {
   });
 
   describe('CreateProfileRequest', () => {
-    it('should have all required fields', () => {
+    it('should have name and email', () => {
       const request: CreateProfileRequest = {
         name: 'New Profile',
-        title: 'Developer',
-        summary: 'Summary',
+        email: 'new@example.com',
       };
       expect(request).toBeDefined();
       expect(request.name).toBe('New Profile');
+      expect(request.email).toBe('new@example.com');
     });
   });
 
   describe('SkillUpdate', () => {
-    it('should have all required fields', () => {
+    it('should have name and optional fields', () => {
       const update: SkillUpdate = {
         name: 'Go',
-        level: 'Expert',
-        experience_years: 5,
+        proficiency: 'Expert',
+        years: 5,
       };
       expect(update).toBeDefined();
       expect(update.name).toBe('Go');
+      expect(update.proficiency).toBe('Expert');
     });
   });
 
   describe('ListProfilesResponse', () => {
-    it('should have profiles array', () => {
-      const response: ListProfilesResponse = {
-        profiles: [],
-      };
+    it('should be an array of profiles', () => {
+      const response: ListProfilesResponse = [
+        { id: 1, name: 'Profile 1', email: 'p1@test.com' },
+        { id: 2, name: 'Profile 2', email: 'p2@test.com' },
+      ];
       expect(response).toBeDefined();
-      expect(response.profiles).toEqual([]);
+      expect(response.length).toBe(2);
+      expect(response[0].name).toBe('Profile 1');
     });
   });
 
   describe('ListProfileSkillsResponse', () => {
-    it('should have skills array', () => {
-      const response: ListProfileSkillsResponse = {
-        skills: [],
-      };
+    it('should be an array of profile skills', () => {
+      const response: ListProfileSkillsResponse = [
+        { id: 1, skill_id: 1, proficiency: 'Expert', years_experience: 5 },
+      ];
       expect(response).toBeDefined();
-      expect(response.skills).toEqual([]);
+      expect(response.length).toBe(1);
     });
   });
 
   describe('ListSkillsResponse', () => {
     it('should have skills array and count', () => {
       const response: ListSkillsResponse = {
-        skills: [],
-        count: 0,
+        skills: [{ id: 1, source_id: 1, type_id: 1, name: 'Go' }],
+        count: 1,
       };
       expect(response).toBeDefined();
-      expect(response.skills).toEqual([]);
-      expect(response.count).toBe(0);
+      expect(response.skills.length).toBe(1);
+      expect(response.count).toBe(1);
     });
   });
 
   describe('UrlFetchResponse', () => {
-    it('should have all fields', () => {
+    it('should have all required fields for success', () => {
       const response: UrlFetchResponse = {
         content: 'Test content',
         url: 'http://example.com',
@@ -376,11 +372,14 @@ describe('Type Tests', () => {
       expect(response.content).toBe('Test content');
     });
 
-    it('should handle error case', () => {
+    it('should support error case with all required fields', () => {
       const response: UrlFetchResponse = {
+        content: '',
+        url: 'http://example.com',
+        status: 'error',
+        length: 0,
         error: 'Failed to fetch',
         hint: 'Try again',
-        url: 'http://example.com',
       };
       expect(response).toBeDefined();
       expect(response.error).toBe('Failed to fetch');
@@ -396,6 +395,27 @@ describe('Type Tests', () => {
       };
       expect(response).toBeDefined();
       expect(response.status).toBe('healthy');
+    });
+  });
+
+  describe('WorkflowStep', () => {
+    it('should accept valid step values', () => {
+      const step1: WorkflowStep = 1;
+      const step4: WorkflowStep = 4;
+      expect(step1).toBe(1);
+      expect(step4).toBe(4);
+    });
+  });
+
+  describe('ToastNotification', () => {
+    it('should have all required fields', () => {
+      const toast: ToastNotification = {
+        id: '1',
+        type: 'success',
+        message: 'Done',
+      };
+      expect(toast).toBeDefined();
+      expect(toast.type).toBe('success');
     });
   });
 });

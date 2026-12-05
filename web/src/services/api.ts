@@ -3,10 +3,8 @@ import {
   Profile,
   CreateProfileRequest,
   ProfileSkill,
-  Skill,
   SkillUpdate,
   JobOffer,
-  KeywordExtractionRequest,
   KeywordExtractionResponse,
   MatchRequest,
   MatchResponse,
@@ -56,7 +54,7 @@ api.interceptors.response.use(
       return Promise.reject(new Error('Network error. Please check your connection.'));
     }
 
-    const { status, data } = error.response;
+    const { status, data } = error.response as { status: number; data: any };
 
     // Handle specific HTTP status codes
     switch (status) {
@@ -195,7 +193,10 @@ export const resumeApi = {
 
 export const jobOfferApi = {
   /** Process a job offer (extract, match, generate) */
-  process: async (jobOffer: JobOffer, profileId: number): Promise<{
+  process: async (
+    jobOffer: JobOffer,
+    profileId: number
+  ): Promise<{
     match: MatchResponse;
     resume: string;
   }> => {

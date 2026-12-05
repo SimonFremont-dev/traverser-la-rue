@@ -89,7 +89,10 @@ export interface Profile {
 }
 
 /** Create profile request */
-export type CreateProfileRequest = Omit<Profile, 'id' | 'created_at' | 'updated_at' | 'skills' | 'experience' | 'education'>;
+export type CreateProfileRequest = Omit<
+  Profile,
+  'id' | 'created_at' | 'updated_at' | 'skills' | 'experience' | 'education'
+>;
 
 /** Represents a link between a profile and a skill */
 export interface ProfileSkill {
@@ -374,7 +377,7 @@ export type DeepReadonly<T> = {
 
 /** Available proficiency levels */
 export const PROFICIENCY_LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Expert'] as const;
-export type ProficiencyLevel = typeof PROFICIENCY_LEVELS[number];
+export type ProficiencyLevel = (typeof PROFICIENCY_LEVELS)[number];
 
 /** Available skill categories */
 export const SKILL_CATEGORIES = [
@@ -387,7 +390,7 @@ export const SKILL_CATEGORIES = [
   'Methodologies',
   'Other',
 ] as const;
-export type SkillCategory = typeof SKILL_CATEGORIES[number];
+export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
 
 /** Workflow step labels */
 export const WORKFLOW_STEPS = {

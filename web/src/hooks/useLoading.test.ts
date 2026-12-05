@@ -1,69 +1,98 @@
 /**
  * useLoading Hook Tests
- * Test global loading state management
+ * Real API: useLoading() -> { isLoading, message, startLoading, stopLoading,
+ * withLoading, useScopedLoading, getLoadingState, clearLoading }.
+ * isLoading/message come from the nested store slice useAppStore.getState().loading;
+ * the operation count is exposed via getLoadingState().
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useLoading } from './useLoading';
+import useAppStore from '../stores/useAppStore';
 
 describe('useLoading Hook', () => {
+  beforeEach(() => {
+    useAppStore.getState().resetAll();
+  });
+
   describe('Initial State', () => {
-    it('should return initial state with no operations', () => {
+    it('should return isLoading false, empty message, zero operations, and all actions', () => {
       const { result } = renderHook(() => useLoading());
-      const { isLoading, operationCount, startLoading, stopLoading, withLoading } = result.current;
-      
-      expect(isLoading).toBe(false);
-      expect(operationCount).toBe(0);
-      expect(typeof startLoading).toBe('function');
-      expect(typeof stopLoading).toBe('function');
-      expect(typeof withLoading).toBe('function');
+
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.message).toBe('');
+      expect(result.current.getLoadingState()).toEqual({
+        isLoading: false,
+        message: '',
+        operationCount: 0,
+      });
+      expect(typeof result.current.startLoading).toBe('function');
+      expect(typeof result.current.stopLoading).toBe('function');
+      expect(typeof result.current.withLoading).toBe('function');
+      expect(typeof result.current.useScopedLoading).toBe('function');
+      expect(typeof result.current.getLoadingState).toBe('function');
+      expect(typeof result.current.clearLoading).toBe('function');
     });
   });
 
   describe('startLoading', () => {
-    it('should increment operation count and set loading to true', async () => {
+    it('should set isLoading true and return an operation id', async () => {
       const { result } = renderHook(() => useLoading());
-      
+
+      let operationId = '';
       await act(async () => {
-        result.current.startLoading();
+        operationId = result.current.startLoading();
       });
 
+      expect(typeof operationId).toBe('string');
+      expect(operationId).toMatch(/^op-/);
       expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(1);
+      expect(result.current.getLoadingState().operationCount).toBe(1);
     });
 
-    it('should increment count for multiple operations', async () => {
+    it('should store the provided message in the global loading state', async () => {
       const { result } = renderHook(() => useLoading());
-      
+
       await act(async () => {
-        result.current.startLoading();
-        result.current.startLoading();
-        result.current.startLoading();
+        result.current.startLoading('Loading profiles...');
       });
 
       expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(3);
+      expect(result.current.message).toBe('Loading profiles...');
+      expect(useAppStore.getState().loading.message).toBe('Loading profiles...');
     });
 
-    it('should not set loading to true if already loading', async () => {
+    it('should increment the operation count for multiple concurrent operations', async () => {
       const { result } = renderHook(() => useLoading());
-      
+
       await act(async () => {
+        result.current.startLoading();
         result.current.startLoading();
         result.current.startLoading();
       });
 
-      // Should still be true, just count increased
       expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(2);
+      expect(result.current.getLoadingState().operationCount).toBe(3);
+    });
+
+    it('should aggregate multiple messages into one', async () => {
+      const { result } = renderHook(() => useLoading());
+
+      await act(async () => {
+        result.current.startLoading('Op A');
+        result.current.startLoading('Op B');
+      });
+
+      expect(result.current.isLoading).toBe(true);
+      expect(result.current.message).toBe('Op A, Op B');
     });
   });
 
   describe('stopLoading', () => {
-    it('should decrement operation count', async () => {
+    it('should decrement the operation count and keep loading while operations remain', async () => {
       const { result } = renderHook(() => useLoading());
-      
+
       await act(async () => {
         result.current.startLoading();
         result.current.startLoading();
@@ -71,217 +100,246 @@ describe('useLoading Hook', () => {
       });
 
       expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(1);
+      expect(result.current.getLoadingState().operationCount).toBe(1);
     });
 
-    it('should set loading to false when count reaches zero', async () => {
+    it('should set isLoading false when the last operation stops', async () => {
       const { result } = renderHook(() => useLoading());
-      
+
+      await act(async () => {
+        const id = result.current.startLoading('Working');
+        result.current.stopLoading(id);
+      });
+
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.message).toBe('');
+      expect(result.current.getLoadingState().operationCount).toBe(0);
+    });
+
+    it('should accept being called without an operation id', async () => {
+      const { result } = renderHook(() => useLoading());
+
       await act(async () => {
         result.current.startLoading();
+        result.current.startLoading();
+        result.current.stopLoading();
         result.current.stopLoading();
       });
 
       expect(result.current.isLoading).toBe(false);
-      expect(result.current.operationCount).toBe(0);
+      expect(result.current.getLoadingState().operationCount).toBe(0);
     });
 
-    it('should not set loading to false if count is still positive', async () => {
+    it('should never decrement the count below zero', async () => {
       const { result } = renderHook(() => useLoading());
-      
+
       await act(async () => {
-        result.current.startLoading();
-        result.current.startLoading();
         result.current.stopLoading();
+        result.current.stopLoading();
+      });
+
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.getLoadingState().operationCount).toBe(0);
+    });
+
+    it('should remove the stopped operation message from the aggregate', async () => {
+      const { result } = renderHook(() => useLoading());
+
+      let firstId = '';
+      await act(async () => {
+        firstId = result.current.startLoading('Op A');
+        result.current.startLoading('Op B');
+      });
+      expect(result.current.message).toBe('Op A, Op B');
+
+      await act(async () => {
+        result.current.stopLoading(firstId);
       });
 
       expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(1);
-    });
-
-    it('should not decrement below zero', async () => {
-      const { result } = renderHook(() => useLoading());
-      
-      await act(async () => {
-        result.current.stopLoading();
-        result.current.stopLoading();
-      });
-
-      expect(result.current.isLoading).toBe(false);
-      expect(result.current.operationCount).toBe(0);
+      expect(result.current.message).toBe('Op B');
     });
   });
 
   describe('withLoading', () => {
-    it('should automatically start and stop loading', async () => {
-      const mockFn = () => {
-        return Promise.resolve('success');
-      };
-
+    it('should run the function, return its value, and reset loading afterwards', async () => {
       const { result } = renderHook(() => useLoading());
-      
+
+      let value: unknown;
       await act(async () => {
-        const resultValue = await result.current.withLoading(mockFn);
-        expect(resultValue).toBe('success');
+        value = await result.current.withLoading(() => Promise.resolve('success'));
       });
 
+      expect(value).toBe('success');
       expect(result.current.isLoading).toBe(false);
-      expect(result.current.operationCount).toBe(0);
+      expect(result.current.getLoadingState().operationCount).toBe(0);
     });
 
-    it('should handle async functions', async () => {
-      const mockFn = async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-        return 'async success';
-      };
-
+    it('should expose loading state and message while the function runs', async () => {
       const { result } = renderHook(() => useLoading());
-      
-      await act(async () => {
-        const resultValue = await result.current.withLoading(mockFn);
-        expect(resultValue).toBe('async success');
+
+      let resolveFn!: (value: string) => void;
+      const fn = () =>
+        new Promise<string>((resolve) => {
+          resolveFn = resolve;
+        });
+
+      let promise!: Promise<string>;
+      act(() => {
+        promise = result.current.withLoading(fn, 'Working...');
       });
 
+      expect(result.current.isLoading).toBe(true);
+      expect(result.current.message).toBe('Working...');
+
+      await act(async () => {
+        resolveFn('done');
+        await promise;
+      });
+
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.message).toBe('');
+    });
+
+    it('should support async functions with real awaits', async () => {
+      const { result } = renderHook(() => useLoading());
+
+      let value: unknown;
+      await act(async () => {
+        value = await result.current.withLoading(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          return 'async success';
+        });
+      });
+
+      expect(value).toBe('async success');
       expect(result.current.isLoading).toBe(false);
     });
 
-    it('should handle function errors', async () => {
-      const mockFn = () => {
-        return Promise.reject(new Error('Test error'));
-      };
-
+    it('should propagate errors and still stop loading', async () => {
       const { result } = renderHook(() => useLoading());
-      
+
       await act(async () => {
-        try {
-          await result.current.withLoading(mockFn);
-        } catch (err) {
-          expect(err).toBeInstanceOf(Error);
-        }
-      });
-
-      // Loading should still be stopped even on error
-      expect(result.current.isLoading).toBe(false);
-      expect(result.current.operationCount).toBe(0);
-    });
-
-    it('should handle nested withLoading calls', async () => {
-      const mockFn1 = async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-        return 'result1';
-      };
-
-      const mockFn2 = async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-        return 'result2';
-      };
-
-      const { result } = renderHook(() => useLoading());
-      
-      await act(async () => {
-        const result1 = await result.current.withLoading(mockFn1);
-        const result2 = await result.current.withLoading(mockFn2);
-        
-        expect(result1).toBe('result1');
-        expect(result2).toBe('result2');
+        await expect(
+          result.current.withLoading(() => Promise.reject(new Error('Test error')))
+        ).rejects.toThrow('Test error');
       });
 
       expect(result.current.isLoading).toBe(false);
-      expect(result.current.operationCount).toBe(0);
+      expect(result.current.getLoadingState().operationCount).toBe(0);
     });
 
     it('should handle concurrent withLoading calls', async () => {
-      const mockFn = async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-        return 'concurrent success';
-      };
-
       const { result } = renderHook(() => useLoading());
-      
+
+      let results: string[] = [];
       await act(async () => {
-        const [result1, result2, result3] = await Promise.all([
-          result.current.withLoading(mockFn),
-          result.current.withLoading(mockFn),
-          result.current.withLoading(mockFn),
+        results = await Promise.all([
+          result.current.withLoading(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            return 'r1';
+          }),
+          result.current.withLoading(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            return 'r2';
+          }),
+          result.current.withLoading(() => Promise.resolve('r3')),
         ]);
-        
-        expect(result1).toBe('concurrent success');
-        expect(result2).toBe('concurrent success');
-        expect(result3).toBe('concurrent success');
       });
 
+      expect(results).toEqual(['r1', 'r2', 'r3']);
       expect(result.current.isLoading).toBe(false);
-      expect(result.current.operationCount).toBe(0);
+      expect(result.current.getLoadingState().operationCount).toBe(0);
     });
   });
 
-  describe('Loading State Tracking', () => {
-    it('should track loading state correctly across operations', async () => {
+  describe('useScopedLoading', () => {
+    it('should return a scoped wrapper exposing loading state and actions', async () => {
       const { result } = renderHook(() => useLoading());
-      
+
+      let scoped: ReturnType<typeof result.current.useScopedLoading>;
+      await act(async () => {
+        scoped = result.current.useScopedLoading();
+      });
+
+      expect(scoped!.isLoading).toBe(false);
+      expect(typeof scoped!.start).toBe('function');
+      expect(typeof scoped!.stop).toBe('function');
+      expect(typeof scoped!.withLoading).toBe('function');
+
+      let scopedId = '';
+      await act(async () => {
+        scopedId = scoped!.start('Scoped op');
+      });
+      expect(result.current.isLoading).toBe(true);
+
+      await act(async () => {
+        scoped!.stop(scopedId);
+      });
       expect(result.current.isLoading).toBe(false);
-      expect(result.current.operationCount).toBe(0);
+
+      let value: unknown;
+      await act(async () => {
+        value = await scoped!.withLoading(() => Promise.resolve('scoped result'), 'Scoped work');
+      });
+      expect(value).toBe('scoped result');
+      expect(result.current.isLoading).toBe(false);
+    });
+  });
+
+  describe('getLoadingState and clearLoading', () => {
+    it('getLoadingState should reflect the current store state and operation count', async () => {
+      const { result } = renderHook(() => useLoading());
 
       await act(async () => {
-        result.current.startLoading();
+        result.current.startLoading('One');
       });
-      expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(1);
+      expect(result.current.getLoadingState()).toEqual({
+        isLoading: true,
+        message: 'One',
+        operationCount: 1,
+      });
 
       await act(async () => {
-        result.current.startLoading();
+        result.current.startLoading('Two');
       });
-      expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(2);
+      expect(result.current.getLoadingState().operationCount).toBe(2);
 
       await act(async () => {
         result.current.stopLoading();
-      });
-      expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(1);
-
-      await act(async () => {
         result.current.stopLoading();
       });
-      expect(result.current.isLoading).toBe(false);
-      expect(result.current.operationCount).toBe(0);
+      expect(result.current.getLoadingState()).toEqual({
+        isLoading: false,
+        message: '',
+        operationCount: 0,
+      });
     });
 
-    it('should maintain loading state when operations are added and removed', async () => {
+    it('clearLoading should reset everything even with operations pending', async () => {
       const { result } = renderHook(() => useLoading());
-      
-      await act(async () => {
-        result.current.startLoading();
-        result.current.startLoading();
-        result.current.startLoading();
-      });
-      expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(3);
 
       await act(async () => {
-        result.current.stopLoading();
+        result.current.startLoading('A');
+        result.current.startLoading('B');
       });
       expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(2);
 
       await act(async () => {
-        result.current.stopLoading();
+        result.current.clearLoading();
       });
-      expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(1);
 
-      await act(async () => {
-        result.current.stopLoading();
-      });
       expect(result.current.isLoading).toBe(false);
-      expect(result.current.operationCount).toBe(0);
+      expect(result.current.message).toBe('');
+      expect(result.current.getLoadingState().operationCount).toBe(0);
+      expect(useAppStore.getState().loading.isLoading).toBe(false);
     });
   });
 
   describe('Edge Cases', () => {
     it('should handle rapid start/stop calls', async () => {
       const { result } = renderHook(() => useLoading());
-      
+
       await act(async () => {
         for (let i = 0; i < 100; i++) {
           result.current.startLoading();
@@ -292,94 +350,24 @@ describe('useLoading Hook', () => {
       });
 
       expect(result.current.isLoading).toBe(false);
-      expect(result.current.operationCount).toBe(0);
+      expect(result.current.getLoadingState().operationCount).toBe(0);
     });
 
-    it('should not throw on stopLoading when not loading', async () => {
+    it('should reflect loading state set directly on the store', async () => {
       const { result } = renderHook(() => useLoading());
-      
-      expect(() => {
-        result.current.stopLoading();
-      }).not.toThrow();
-    });
-
-    it('should handle withLoading with sync functions', async () => {
-      const mockFn = () => {
-        return 'sync success';
-      };
-
-      const { result } = renderHook(() => useLoading());
-      
-      await act(async () => {
-        const resultValue = await result.current.withLoading(mockFn);
-        expect(resultValue).toBe('sync success');
-      });
-
-      expect(result.current.isLoading).toBe(false);
-    });
-  });
-
-  describe('Integration with Components', () => {
-    it('should work with loading indicators', async () => {
-      const { result } = renderHook(() => useLoading());
-      
-      // Simulate component showing loading state
-      expect(result.current.isLoading).toBe(false);
 
       await act(async () => {
-        result.current.startLoading();
-      });
-
-      // Component would show loading spinner
-      expect(result.current.isLoading).toBe(true);
-
-      await act(async () => {
-        result.current.stopLoading();
-      });
-
-      // Component would hide loading spinner
-      expect(result.current.isLoading).toBe(false);
-    });
-
-    it('should handle multiple async operations', async () => {
-      const { result } = renderHook(() => useLoading());
-      
-      await act(async () => {
-        // Start multiple operations
-        result.current.startLoading();
-        result.current.startLoading();
-        result.current.startLoading();
+        useAppStore.getState().loading.setLoading(true, 'external');
       });
 
       expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(3);
+      expect(result.current.message).toBe('external');
 
-      // Simulate one operation completing
       await act(async () => {
-        result.current.stopLoading();
+        result.current.clearLoading();
       });
 
-      // Still loading (2 operations remaining)
-      expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(2);
-
-      // Simulate another operation completing
-      await act(async () => {
-        result.current.stopLoading();
-      });
-
-      // Still loading (1 operation remaining)
-      expect(result.current.isLoading).toBe(true);
-      expect(result.current.operationCount).toBe(1);
-
-      // Simulate last operation completing
-      await act(async () => {
-        result.current.stopLoading();
-      });
-
-      // No longer loading
       expect(result.current.isLoading).toBe(false);
-      expect(result.current.operationCount).toBe(0);
     });
   });
 });

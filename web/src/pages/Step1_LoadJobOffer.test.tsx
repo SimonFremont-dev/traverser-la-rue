@@ -1,39 +1,39 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Step1_LoadJobOffer } from './Step1_LoadJobOffer';
+import { useAppStore } from '../stores/useAppStore';
 
 // Mock child components
-jest.mock('../components/Layout', () => ({
+vi.mock('../components/Layout', () => ({
   Layout: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="layout">{children}</div>
   ),
 }));
 
-jest.mock('../components/JobOffer', () => ({
-  JobOfferLoader: ({ onLoad }: { onLoad?: () => void }) => (
-    <div data-testid="job-offer-loader"/>
-  ),
+vi.mock('../components/JobOffer', () => ({
+  JobOfferLoader: () => <div data-testid="job-offer-loader" />,
   UrlFetcher: () => <div data-testid="url-fetcher" />,
 }));
 
-jest.mock('../components/Profile', () => ({
+vi.mock('../components/Profile', () => ({
   ProfileSelector: () => <div data-testid="profile-selector" />,
 }));
 
-jest.mock('../components/common', () => ({
-  Card: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="card">{children}</div>
-  ),
+vi.mock('../components/common', () => ({
+  Card: ({ children }: { children: React.ReactNode }) => <div data-testid="card">{children}</div>,
 }));
 
 describe('Step1_LoadJobOffer', () => {
   beforeEach(() => {
-    jest.spyOn(console, 'log').mockImplementation(() => {});
+    // Reset the nested store between tests
+    useAppStore.getState().resetAll();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('renders without crashing', () => {
@@ -52,7 +52,9 @@ describe('Step1_LoadJobOffer', () => {
       </MemoryRouter>
     );
     expect(screen.getByRole('heading', { name: 'Step 1: Load Job Offer' })).toBeInTheDocument();
-    expect(screen.getByText('Start by loading the job offer you want to process.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Start by loading the job offer you want to process.')
+    ).toBeInTheDocument();
   });
 
   it('renders all child components', () => {
@@ -73,8 +75,12 @@ describe('Step1_LoadJobOffer', () => {
       </MemoryRouter>
     );
     expect(screen.getByText('How to load a job offer:')).toBeInTheDocument();
-    expect(screen.getByText('Paste the job offer text directly into the text area')).toBeInTheDocument();
-    expect(screen.getByText('Enter a URL to fetch the job offer from a webpage')).toBeInTheDocument();
+    expect(
+      screen.getByText('Paste the job offer text directly into the text area')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Enter a URL to fetch the job offer from a webpage')
+    ).toBeInTheDocument();
     expect(screen.getByText('Upload a file (coming soon)')).toBeInTheDocument();
   });
 

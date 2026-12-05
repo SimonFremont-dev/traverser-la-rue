@@ -1,6 +1,6 @@
 package models
 
-// Source represents a data source for skills (ESCO, O*NET, Personal)
+// Source represents a data source for skills (ESCO, O*NET, Personal).
 type Source struct {
 	ID          int    `json:"id"`
 	Name        string `json:"name"`
@@ -18,7 +18,7 @@ type Type struct {
 	CreatedAt   string `json:"created_at,omitempty"`
 }
 
-// Skill represents a skill with source, type, and name
+// Skill represents a skill with source, type, and name.
 type Skill struct {
 	ID          int    `json:"id"`
 	SourceID    int    `json:"source_id"`
@@ -35,7 +35,7 @@ type Skill struct {
 	IsOfficial bool   `json:"is_official,omitempty"`
 }
 
-// SkillWithDetails represents a skill with full source and type information
+// SkillWithDetails represents a skill with full source and type information.
 type SkillWithDetails struct {
 	ID          int    `json:"id"`
 	SourceID    int    `json:"source_id"`
@@ -49,7 +49,7 @@ type SkillWithDetails struct {
 	UpdatedAt   string `json:"updated_at,omitempty"`
 }
 
-// Profile represents personal data stored in SQLite
+// Profile represents personal data stored in SQLite.
 type Profile struct {
 	ID           int                 `json:"id"`
 	Name         string              `json:"name"`
@@ -62,7 +62,7 @@ type Profile struct {
 	UpdatedAt    string              `json:"updated_at,omitempty"`
 }
 
-// ProfileSkill represents a link between a profile and a skill
+// ProfileSkill represents a link between a profile and a skill.
 type ProfileSkill struct {
 	ID              int    `json:"id"`
 	SkillID         int    `json:"skill_id"`
@@ -81,7 +81,7 @@ type ProfileSkill struct {
 	IsOfficial bool   `json:"is_official,omitempty"`
 }
 
-// ProfileExperience represents work experience
+// ProfileExperience represents work experience.
 type ProfileExperience struct {
 	ID          int    `json:"id"`
 	Company     string `json:"company"`
@@ -92,7 +92,7 @@ type ProfileExperience struct {
 	Description string `json:"description,omitempty"`
 }
 
-// ProfileEducation represents education history
+// ProfileEducation represents education history.
 type ProfileEducation struct {
 	ID           int     `json:"id"`
 	Institution  string  `json:"institution"`
@@ -103,7 +103,7 @@ type ProfileEducation struct {
 	GPA          float64 `json:"gpa,omitempty"`
 }
 
-// JobOffer represents a job offer to match against
+// JobOffer represents a job offer to match against.
 type JobOffer struct {
 	ID           int    `json:"id"`
 	Title        string `json:"title"`
@@ -116,18 +116,18 @@ type JobOffer struct {
 	RawContent   string `json:"raw_content,omitempty"`
 }
 
-// KeywordExtractionRequest represents a request to extract keywords from text
+// KeywordExtractionRequest represents a request to extract keywords from text.
 type KeywordExtractionRequest struct {
 	Text string `json:"text"`
 }
 
-// KeywordExtractionResponse contains extracted keywords
+// KeywordExtractionResponse contains extracted keywords.
 type KeywordExtractionResponse struct {
 	Keywords     []string            `json:"keywords"`
 	Standardized []StandardizedSkill `json:"standardized,omitempty"`
 }
 
-// StandardizedSkill represents a keyword mapped to a standardized skill
+// StandardizedSkill represents a keyword mapped to a standardized skill.
 type StandardizedSkill struct {
 	Keyword    string  `json:"keyword"`
 	Skill      Skill   `json:"skill,omitempty"`
@@ -137,14 +137,14 @@ type StandardizedSkill struct {
 	Confidence float64 `json:"confidence"`
 }
 
-// MatchRequest represents a request to match a profile against keywords
+// MatchRequest represents a request to match a profile against keywords.
 type MatchRequest struct {
 	ProfileID  int      `json:"profile_id"`
 	Keywords   []string `json:"keywords"`
 	JobOfferID int      `json:"job_offer_id,omitempty"`
 }
 
-// MatchedSkill represents a skill that matched
+// MatchedSkill represents a skill that matched.
 type MatchedSkill struct {
 	ProfileSkillID  int     `json:"profile_skill_id"`
 	Skill           Skill   `json:"skill,omitempty"`
@@ -157,7 +157,7 @@ type MatchedSkill struct {
 	MatchType       string  `json:"match_type"` // exact, partial, fuzzy
 }
 
-// MatchResponse contains matching results
+// MatchResponse contains matching results.
 type MatchResponse struct {
 	Profile           *Profile            `json:"profile"`
 	MatchedSkills     []MatchedSkill      `json:"matched_skills"`
@@ -168,7 +168,7 @@ type MatchResponse struct {
 	MatchGrade        string              `json:"match_grade,omitempty"`
 }
 
-// SkillUpdate represents a request to add/update a skill
+// SkillUpdate represents a request to add/update a skill.
 type SkillUpdate struct {
 	Name        string `json:"name"`
 	Category    string `json:"category,omitempty"`
@@ -177,7 +177,7 @@ type SkillUpdate struct {
 	Years       int    `json:"years,omitempty"`
 }
 
-// ResumeGenerationRequest represents a request to generate a resume
+// ResumeGenerationRequest represents a request to generate a resume.
 type ResumeGenerationRequest struct {
 	ProfileID        int      `json:"profile_id"`
 	JobOfferID       int      `json:"job_offer_id,omitempty"`
@@ -185,7 +185,7 @@ type ResumeGenerationRequest struct {
 	IncludeUnmatched bool     `json:"include_unmatched,omitempty"`
 }
 
-// Resume represents the generated resume
+// Resume represents the generated resume.
 type Resume struct {
 	ID         int    `json:"id"`
 	ProfileID  int    `json:"profile_id"`
@@ -196,13 +196,13 @@ type Resume struct {
 	CreatedAt  string `json:"created_at,omitempty"`
 }
 
-// DatabaseConfig represents configuration for database connections
+// DatabaseConfig represents configuration for database connections.
 type DatabaseConfig struct {
 	SQLitePath string `json:"sqlite_path"`
 	SQLDSN     string `json:"sql_dsn,omitempty"`
 }
 
-// AppConfig represents application configuration
+// AppConfig represents application configuration.
 type AppConfig struct {
 	Port          string        `json:"port"`
 	SQLitePath    string        `json:"sqlite_path"`
@@ -211,19 +211,19 @@ type AppConfig struct {
 	AtlasConfig   AtlasConfig   `json:"atlas_config,omitempty"`
 }
 
-// AtlasConfig represents Atlas migration configuration
+// AtlasConfig represents Atlas migration configuration.
 type AtlasConfig struct {
 	URL string `json:"url,omitempty"`
 }
 
-// KeywordConfig represents configuration for keyword extraction
+// KeywordConfig represents configuration for keyword extraction.
 type KeywordConfig struct {
 	MinLength      int     `json:"min_length"`
 	MaxLength      int     `json:"max_length"`
 	MatchThreshold float64 `json:"match_threshold"`
 }
 
-// CustomSkill represents a user-defined custom skill
+// CustomSkill represents a user-defined custom skill.
 type CustomSkill struct {
 	ID              int    `json:"id"`
 	Name            string `json:"name"`
@@ -233,7 +233,7 @@ type CustomSkill struct {
 	CreatedAt       string `json:"created_at,omitempty"`
 }
 
-// SkillFilter represents filters for skill queries
+// SkillFilter represents filters for skill queries.
 type SkillFilter struct {
 	SourceIDs  []int  `json:"source_ids,omitempty"`
 	TypeIDs    []int  `json:"type_ids,omitempty"`
@@ -242,7 +242,7 @@ type SkillFilter struct {
 	Limit      int    `json:"limit,omitempty"`
 }
 
-// SkillQueryResult represents a paginated skill query result
+// SkillQueryResult represents a paginated skill query result.
 type SkillQueryResult struct {
 	Skills     []SkillWithDetails `json:"skills"`
 	TotalCount int                `json:"total_count"`

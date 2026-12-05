@@ -2,12 +2,13 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
-	"path/filepath"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -17,19 +18,29 @@ import (
 	"github.com/gorilla/mux"
 )
 
-// Handlers holds API handlers
+var (
+	errTooManyRedirects = errors.New("too many redirects")
+	errLinkedInRedirect = errors.New("linkedin redirect detected")
+)
+
+// writeJSON encodes v as a JSON response, ignoring encode errors (client disconnects are not actionable).
+func writeJSON(w http.ResponseWriter, v any) {
+	_ = json.NewEncoder(w).Encode(v) //nolint:errchkjson // best-effort response encoding
+}
+
+// Handlers holds API handlers.
 type Handlers struct {
 	service *service.Service
 }
 
-// NewHandlers creates new API handlers
+// NewHandlers creates new API handlers.
 func NewHandlers(service *service.Service) *Handlers {
 	return &Handlers{
 		service: service,
 	}
 }
 
-// SetupRoutes sets up API routes
+// SetupRoutes sets up API routes.
 func (h *Handlers) SetupRoutes(r *mux.Router) {
 	// Apply CORS middleware to all routes
 	r.Use(CORSMiddleware)
@@ -70,25 +81,27 @@ func (h *Handlers) SetupRoutes(r *mux.Router) {
 	// Serve static files from web/dist (Vite build output) with cache headers
 	staticHandler := http.StripPrefix("/static/", CacheMiddleware(http.FileServer(http.Dir("web/dist"))))
 	r.PathPrefix("/static/").Handler(staticHandler)
-
 }
 
-// listProfiles lists all profiles
+// listProfiles lists all profiles.
 func (h *Handlers) listProfiles(w http.ResponseWriter, r *http.Request) {
 	profiles, err := h.service.GetAllProfiles()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(profiles)
 }
 
-// createProfile creates a new profile
+// createProfile creates a new profile.
 func (h *Handlers) createProfile(w http.ResponseWriter, r *http.Request) {
 	var profile models.Profile
 	if err := json.NewDecoder(r.Body).Decode(&profile); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+
 		return
 	}
 
@@ -96,6 +109,7 @@ func (h *Handlers) createProfile(w http.ResponseWriter, r *http.Request) {
 	err := h.service.CreateProfile(&profile)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
 
@@ -103,18 +117,21 @@ func (h *Handlers) createProfile(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(profile)
 }
 
-// getProfile gets a profile by ID
+// getProfile gets a profile by ID.
 func (h *Handlers) getProfile(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
+
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
 		http.Error(w, "Invalid profile ID", http.StatusBadRequest)
+
 		return
 	}
 
 	profile, err := h.service.MatchProfileToKeywords(id, []string{})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
 
@@ -122,18 +139,21 @@ func (h *Handlers) getProfile(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(profile)
 }
 
-// updateProfile updates a profile
+// updateProfile updates a profile.
 func (h *Handlers) updateProfile(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
+
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
 		http.Error(w, "Invalid profile ID", http.StatusBadRequest)
+
 		return
 	}
 
 	var profile models.Profile
 	if err := json.NewDecoder(r.Body).Decode(&profile); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+
 		return
 	}
 
@@ -142,6 +162,7 @@ func (h *Handlers) updateProfile(w http.ResponseWriter, r *http.Request) {
 	// Update profile using SQLite repository
 	if err := h.service.UpdateProfile(&profile); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
 
@@ -149,18 +170,21 @@ func (h *Handlers) updateProfile(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(profile)
 }
 
-// listSkills lists skills for a profile
+// listSkills lists skills for a profile.
 func (h *Handlers) listSkills(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
+
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
 		http.Error(w, "Invalid profile ID", http.StatusBadRequest)
+
 		return
 	}
 
 	skills, err := h.service.GetProfileSkills(id)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
 
@@ -168,24 +192,28 @@ func (h *Handlers) listSkills(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(skills)
 }
 
-// addSkill adds a skill to a profile
+// addSkill adds a skill to a profile.
 func (h *Handlers) addSkill(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
+
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
 		http.Error(w, "Invalid profile ID", http.StatusBadRequest)
+
 		return
 	}
 
 	var skillUpdate models.SkillUpdate
 	if err := json.NewDecoder(r.Body).Decode(&skillUpdate); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+
 		return
 	}
 
 	// Add skill
 	if err := h.service.AddMissingSkill(id, skillUpdate.Name, &skillUpdate); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
 
@@ -193,6 +221,7 @@ func (h *Handlers) addSkill(w http.ResponseWriter, r *http.Request) {
 	skills, err := h.service.GetProfileSkills(id)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
 
@@ -200,17 +229,19 @@ func (h *Handlers) addSkill(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(skills)
 }
 
-// extractKeywords extracts keywords from text
+// extractKeywords extracts keywords from text.
 func (h *Handlers) extractKeywords(w http.ResponseWriter, r *http.Request) {
 	var req models.KeywordExtractionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+
 		return
 	}
 
 	keywords, err := h.service.ExtractKeywords(req.Text)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
 
@@ -222,17 +253,19 @@ func (h *Handlers) extractKeywords(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-// matchProfile matches a profile against keywords
+// matchProfile matches a profile against keywords.
 func (h *Handlers) matchProfile(w http.ResponseWriter, r *http.Request) {
 	var req models.MatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+
 		return
 	}
 
 	matchResult, err := h.service.MatchProfileToKeywords(req.ProfileID, req.Keywords)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
 
@@ -240,11 +273,12 @@ func (h *Handlers) matchProfile(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(matchResult)
 }
 
-// generateResume generates a resume
+// generateResume generates a resume.
 func (h *Handlers) generateResume(w http.ResponseWriter, r *http.Request) {
 	var req models.ResumeGenerationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+
 		return
 	}
 
@@ -260,6 +294,7 @@ func (h *Handlers) generateResume(w http.ResponseWriter, r *http.Request) {
 	resumeContent, err := h.service.GenerateResume(req.ProfileID, keywords, true)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
 
@@ -278,11 +313,12 @@ func (h *Handlers) generateResume(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, resumeContent)
 }
 
-// processJobOffer processes a job offer and generates a resume
+// processJobOffer processes a job offer and generates a resume.
 func (h *Handlers) processJobOffer(w http.ResponseWriter, r *http.Request) {
 	var jobOffer models.JobOffer
 	if err := json.NewDecoder(r.Body).Decode(&jobOffer); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+
 		return
 	}
 
@@ -290,17 +326,19 @@ func (h *Handlers) processJobOffer(w http.ResponseWriter, r *http.Request) {
 	profileID, err := strconv.Atoi(r.URL.Query().Get("profile_id"))
 	if err != nil || profileID == 0 {
 		http.Error(w, "Missing or invalid profile_id query parameter", http.StatusBadRequest)
+
 		return
 	}
 
 	matchResult, resumeContent, err := h.service.ProcessJobOffer(profileID, &jobOffer)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
 
 	// Return both match result and resume content
-	response := map[string]interface{}{
+	response := map[string]any{
 		"match":  matchResult,
 		"resume": resumeContent,
 	}
@@ -309,10 +347,10 @@ func (h *Handlers) processJobOffer(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-// healthCheck returns health status
+// healthCheck returns health status.
 func (h *Handlers) healthCheck(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, map[string]any{
 		"status":  "healthy",
 		"time":    time.Now().Format(time.RFC3339),
 		"message": "Backend is running",
@@ -321,44 +359,59 @@ func (h *Handlers) healthCheck(w http.ResponseWriter, r *http.Request) {
 
 // serveSPA serves index.html for all non-API routes (SPA routing).
 // This allows React Router to handle client-side navigation.
-func (h *Handlers) serveSPA(w http.ResponseWriter, r *http.Request) {
+func (h *Handlers) serveSPA(writer http.ResponseWriter, req *http.Request) {
 	// Don't serve index.html for API routes
-	if strings.HasPrefix(r.URL.Path, "/api") {
-		http.NotFound(w, r)
+	if strings.HasPrefix(req.URL.Path, "/api") {
+		http.NotFound(writer, req)
+
 		return
 	}
 
 	// Try to serve the requested file from web/dist
 	// If it exists, serve it; otherwise, serve index.html for client-side routing
-	filePath := filepath.Join("web/dist", filepath.Clean(r.URL.Path))
+	const webDist = "web/dist"
+
+	filePath := filepath.Join(webDist, filepath.Clean(req.URL.Path))
+
+	// Ensure the resolved path stays inside web/dist (path traversal protection)
+	rel, relErr := filepath.Rel(webDist, filePath)
+	if relErr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		http.NotFound(writer, req)
+
+		return
+	}
 
 	// Check if the file exists
-	if _, err := os.Stat(filePath); err == nil {
+	_, statErr := os.Stat(filePath) // #nosec G703 -- path is cleaned and verified to stay within web/dist
+	if statErr == nil {
 		// File exists, serve it with cache middleware
-		CacheMiddleware(http.FileServer(http.Dir("web/dist"))).ServeHTTP(w, r)
+		CacheMiddleware(http.FileServer(http.Dir(webDist))).ServeHTTP(writer, req)
+
 		return
 	}
 
 	// File doesn't exist, serve index.html for client-side routing
-	http.ServeFile(w, r, "web/dist/index.html")
+	http.ServeFile(writer, req, filepath.Join(webDist, "index.html"))
 }
 
-// fetchURL fetches content from a URL
+// fetchURL fetches content from a URL.
 func (h *Handlers) fetchURL(w http.ResponseWriter, r *http.Request) {
 	url := r.URL.Query().Get("url")
 	if url == "" {
 		http.Error(w, "URL parameter is required", http.StatusBadRequest)
+
 		return
 	}
 
 	// Check if it's a LinkedIn URL - they block scraping
 	if strings.Contains(url, "linkedin.com/jobs") {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		writeJSON(w, map[string]any{
 			"error": "LinkedIn URLs cannot be fetched automatically due to their anti-scraping protection",
 			"hint":  "Please copy the job description text directly and paste it into the text area",
 			"url":   url,
 		})
+
 		return
 	}
 
@@ -368,20 +421,22 @@ func (h *Handlers) fetchURL(w http.ResponseWriter, r *http.Request) {
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			// Allow up to 5 redirects
 			if len(via) >= 5 {
-				return fmt.Errorf("too many redirects")
+				return errTooManyRedirects
 			}
 			// Check if redirecting to a blocked domain
 			if strings.Contains(req.URL.Host, "linkedin.com") && len(via) > 0 {
-				return fmt.Errorf("linkedin redirect detected")
+				return errLinkedInRedirect
 			}
+
 			return nil
 		},
 	}
 
 	// Create request with headers to mimic a browser
-	req, err := http.NewRequest("GET", url, nil)
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, url, nil) // #nosec G704 -- intentional fetch
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to create request: %v", err), http.StatusInternalServerError)
+
 		return
 	}
 
@@ -391,9 +446,10 @@ func (h *Handlers) fetchURL(w http.ResponseWriter, r *http.Request) {
 	req.Header.Set("Accept-Language", "en-US,en;q=0.5")
 
 	// Fetch the URL
-	resp, err := client.Do(req)
+	resp, err := client.Do(req) // #nosec G704 -- intentional fetch endpoint
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to fetch URL: %v", err), http.StatusInternalServerError)
+
 		return
 	}
 	defer resp.Body.Close()
@@ -402,6 +458,7 @@ func (h *Handlers) fetchURL(w http.ResponseWriter, r *http.Request) {
 	if resp.StatusCode >= 400 {
 		body, _ := io.ReadAll(resp.Body)
 		http.Error(w, fmt.Sprintf("HTTP %d: %s - %s", resp.StatusCode, resp.Status, string(body)), resp.StatusCode)
+
 		return
 	}
 
@@ -409,12 +466,13 @@ func (h *Handlers) fetchURL(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to read response: %v", err), http.StatusInternalServerError)
+
 		return
 	}
 
 	// Return the content
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, map[string]any{
 		"content": string(body),
 		"url":     url,
 		"status":  resp.Status,
@@ -422,16 +480,17 @@ func (h *Handlers) fetchURL(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// getAllSkills returns all skills from the database
+// getAllSkills returns all skills from the database.
 func (h *Handlers) getAllSkills(w http.ResponseWriter, r *http.Request) {
 	skills, err := h.service.GetAllSkills()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, map[string]any{
 		"skills": skills,
 		"count":  len(skills),
 	})

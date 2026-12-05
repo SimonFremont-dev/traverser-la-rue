@@ -1,22 +1,51 @@
+# Go setup and commands
 SETUP_CMD = go mod download && (cd web && npm ci)
 RUN_CMD = go run ./cmd/traverser-la-rue
 TEST_CMD = go test ./...
 TEST_COVERAGE_CMD = go test -coverprofile=coverage.out -covermode=atomic ./... && go tool cover -func=coverage.out | grep "total:" | awk '{print $$3}' | tr -d '%' | awk '{if ($$1 < 70) {print "FAIL: Coverage " $$1 "% is below 70% threshold"; exit 1} else {print "PASS: Coverage " $$1 "% meets threshold"}}'
 # --new-from-rev baselines the pre-reorg code (golangci-lint v2 only accepts
 # it as a CLI flag, not in .golangci.yml); only new issues fail the gate.
-LINT_CMD = golangci-lint run --new-from-rev=178ba4f ./... && ./web/node_modules/.bin/eslint web
-FMT_CMD = golangci-lint fmt ./... && ./web/node_modules/.bin/prettier --write .
-FMT_CHECK_CMD = golangci-lint fmt --diff ./... && ./web/node_modules/.bin/prettier --check .
+LINT_CMD = golangci-lint run --new-from-rev=178ba4f ./... && (cd web && ./node_modules/.bin/eslint src --ext ts,tsx )
+FMT_CMD = golangci-lint fmt ./... && (cd web && ./node_modules/.bin/prettier --write src)
+FMT_CHECK_CMD = golangci-lint fmt --diff ./... && (cd web && ./node_modules/.bin/prettier --check src)
 SECURITY_CMD = go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./... && (cd web && npm audit --audit-level=high)
+
+# Build Go backend and React frontend
 BUILD_CMD = go build -o bin/traverser-la-rue ./cmd/traverser-la-rue && $(MAKE) web-build
 CLEAN_CMD = rm -rf bin coverage.out
 
-.PHONY: release lint-report web-build
+.PHONY: release lint-report web-build web-lint web-fmt web-fmt-check web-type-check web-test web-security
+
 release:
 	goreleaser release --snapshot --clean
 
 lint-report:
 	./scripts/lint-report.sh
 
+# React frontend build
 web-build:
-	cd web && npm install && npx tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --skipLibCheck
+	cd web && npm run build
+
+# Frontend lint
+web-lint:
+	cd web && npm run lint
+
+# Frontend format
+web-fmt:
+	cd web && npm run format
+
+# Frontend type check
+web-type-check:
+	cd web && npm run type-check
+
+# Frontend test
+web-test:
+	cd web && npm test
+
+# Frontend security
+web-security:
+	cd web && npm audit --audit-level=high
+
+# Frontend format check
+web-fmt-check:
+	cd web && ./node_modules/.bin/prettier --check "src/**/*.{ts,tsx,css,json}"

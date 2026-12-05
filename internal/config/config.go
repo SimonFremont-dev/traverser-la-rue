@@ -5,7 +5,7 @@ import (
 	"os"
 )
 
-// Config holds application configuration
+// Config holds application configuration.
 type Config struct {
 	Port              string   `json:"port"`
 	SQLitePath        string   `json:"sqlite_path"`
@@ -13,7 +13,7 @@ type Config struct {
 	KeywordCategories []string `json:"keyword_categories"`
 }
 
-// DefaultConfig returns default configuration
+// DefaultConfig returns default configuration.
 func DefaultConfig() *Config {
 	return &Config{
 		Port:       "8080",
@@ -34,7 +34,7 @@ func DefaultConfig() *Config {
 	}
 }
 
-// LoadConfig loads configuration from file or uses defaults
+// LoadConfig loads configuration from file or uses defaults.
 func LoadConfig(path string) (*Config, error) {
 	config := DefaultConfig()
 
@@ -54,7 +54,7 @@ func LoadConfig(path string) (*Config, error) {
 	return config, nil
 }
 
-// LoadFromEnv loads configuration from environment variables
+// LoadFromEnv loads configuration from environment variables.
 func LoadFromEnv() *Config {
 	config := DefaultConfig()
 

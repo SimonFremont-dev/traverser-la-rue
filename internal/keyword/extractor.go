@@ -5,14 +5,14 @@ import (
 	"strings"
 )
 
-// Extractor handles keyword extraction from text
+// Extractor handles keyword extraction from text.
 type Extractor struct {
 	categories map[string][]string
 	minLength  int
 	maxLength  int
 }
 
-// NewExtractor creates a new keyword extractor
+// NewExtractor creates a new keyword extractor.
 func NewExtractor(categories map[string][]string) *Extractor {
 	return &Extractor{
 		categories: categories,
@@ -21,7 +21,7 @@ func NewExtractor(categories map[string][]string) *Extractor {
 	}
 }
 
-// ExtractKeywords extracts keywords from text
+// ExtractKeywords extracts keywords from text.
 func (e *Extractor) ExtractKeywords(text string) []string {
 	// Normalize text
 	text = strings.ToLower(text)
@@ -35,6 +35,7 @@ func (e *Extractor) ExtractKeywords(text string) []string {
 
 	// Filter by length and collect unique
 	seen := make(map[string]bool)
+
 	var keywords []string
 
 	for _, word := range words {
@@ -51,6 +52,7 @@ func (e *Extractor) ExtractKeywords(text string) []string {
 
 		if !seen[word] {
 			seen[word] = true
+
 			keywords = append(keywords, word)
 		}
 	}
@@ -66,6 +68,7 @@ func (e *Extractor) ExtractTechnicalKeywords(text string) []string {
 	technicalKeywords := getTechnicalKeywords()
 
 	var technical []string
+
 	for _, kw := range keywords {
 		if containsString(technicalKeywords, kw) {
 			technical = append(technical, kw)
@@ -75,17 +78,18 @@ func (e *Extractor) ExtractTechnicalKeywords(text string) []string {
 	return technical
 }
 
-// containsString checks if a string exists in a slice
+// containsString checks if a string exists in a slice.
 func containsString(slice []string, str string) bool {
 	for _, s := range slice {
 		if s == str {
 			return true
 		}
 	}
+
 	return false
 }
 
-// isCommonWord checks if a word is a common non-technical word
+// isCommonWord checks if a word is a common non-technical word.
 func isCommonWord(word string) bool {
 	commonWords := []string{
 		"the", "and", "a", "an", "in", "on", "at", "to", "for", "of", "with",
@@ -101,7 +105,7 @@ func isCommonWord(word string) bool {
 	return containsString(commonWords, strings.ToLower(word))
 }
 
-// getTechnicalKeywords returns a list of known technical keywords
+// getTechnicalKeywords returns a list of known technical keywords.
 func getTechnicalKeywords() []string {
 	return []string{
 		// Programming languages

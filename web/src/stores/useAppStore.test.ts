@@ -1,570 +1,450 @@
 /**
  * Zustand Store Tests
- * Test the application state management
+ * Test the application state management (nested state slices)
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
-import { act } from '@testing-library/react';
-import { useAppStore } from './useAppStore';
-import type { AppState } from './useAppStore';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  useAppStore,
+  getSelectedProfile,
+  canProceedToNextStep,
+  getMatchedKeywords,
+  getUnmatchedKeywords,
+} from './useAppStore';
+import type { Profile, ProfileSkill, Skill } from '../types';
+
+const sampleProfile = (id: number): Profile => ({
+  id,
+  name: `Profile ${id}`,
+  email: `profile${id}@example.com`,
+});
+
+const sampleProfileSkill = (id: number): ProfileSkill => ({
+  id,
+  skill_id: id,
+  proficiency: 'Expert',
+  years_experience: 5,
+  skill_name: `Skill ${id}`,
+});
+
+const sampleSkill = (id: number): Skill => ({
+  id,
+  source_id: 1,
+  type_id: 1,
+  name: `Skill ${id}`,
+});
 
 describe('useAppStore', () => {
   beforeEach(() => {
     // Reset the store before each test
-    act(() => {
-      useAppStore.getState().reset();
-    });
+    useAppStore.getState().resetAll();
   });
 
   describe('Initial State', () => {
-    it('should have initial state with currentStep 1', () => {
+    it('should have initial workflow step of 1', () => {
       const state = useAppStore.getState();
-      expect(state.currentStep).toBe(1);
+      expect(state.workflow.currentStep).toBe(1);
     });
 
-    it('should have empty job offer initially', () => {
+    it('should have empty job offer text initially', () => {
       const state = useAppStore.getState();
       expect(state.jobOffer.text).toBe('');
-      expect(state.jobOffer.loading).toBe(false);
-      expect(state.jobOffer.error).toBeNull();
     });
 
     it('should have empty keywords initially', () => {
       const state = useAppStore.getState();
       expect(state.keywords.items).toEqual([]);
-      expect(state.keywords.loading).toBe(false);
-      expect(state.keywords.error).toBeNull();
     });
 
-    it('should have empty profiles initially', () => {
+    it('should have empty profiles and no selection initially', () => {
       const state = useAppStore.getState();
-      expect(state.profiles.list).toEqual([]);
+      expect(state.profiles.items).toEqual([]);
       expect(state.profiles.selectedId).toBeNull();
-      expect(state.profiles.loading).toBe(false);
-      expect(state.profiles.error).toBeNull();
     });
 
-    it('should have empty skills initially', () => {
+    it('should have empty profile and database skills initially', () => {
       const state = useAppStore.getState();
-      expect(state.skills.allSkills).toEqual([]);
-      expect(state.skills.profileSkills).toEqual([]);
-      expect(state.skills.matchedSkills).toEqual([]);
-      expect(state.skills.unmatchedKeywords).toEqual([]);
-      expect(state.skills.loading).toBe(false);
-      expect(state.skills.error).toBeNull();
+      expect(state.profileSkills.items).toEqual([]);
+      expect(state.databaseSkills.items).toEqual([]);
     });
 
-    it('should have empty resume initially', () => {
+    it('should not be loading initially', () => {
       const state = useAppStore.getState();
-      expect(state.resume.text).toBe('');
-      expect(state.resume.html).toBe('');
-      expect(state.resume.loading).toBe(false);
-      expect(state.resume.error).toBeNull();
+      expect(state.loading.isLoading).toBe(false);
+      expect(state.loading.message).toBe('');
     });
 
-    it('should have empty toasts initially', () => {
+    it('should have no error and no toasts initially', () => {
       const state = useAppStore.getState();
-      expect(state.ui.toasts).toEqual([]);
+      expect(state.error.message).toBeNull();
+      expect(state.error.details).toBeNull();
+      expect(state.toasts.toasts).toEqual([]);
     });
   });
 
-  describe('Step Navigation Actions', () => {
+  describe('Workflow Actions', () => {
     describe('nextStep', () => {
       it('should increment currentStep', () => {
-        act(() => {
-          useAppStore.getState().nextStep();
-        });
-        const state = useAppStore.getState();
-        expect(state.currentStep).toBe(2);
+        useAppStore.getState().workflow.nextStep();
+        expect(useAppStore.getState().workflow.currentStep).toBe(2);
       });
 
       it('should not go beyond step 4', () => {
-        act(() => {
-          useAppStore.getState().goToStep(4);
-          useAppStore.getState().nextStep();
-        });
-        const state = useAppStore.getState();
-        expect(state.currentStep).toBe(4);
+        useAppStore.getState().workflow.setCurrentStep(4);
+        useAppStore.getState().workflow.nextStep();
+        expect(useAppStore.getState().workflow.currentStep).toBe(4);
       });
     });
 
     describe('prevStep', () => {
       it('should decrement currentStep', () => {
-        act(() => {
-          useAppStore.getState().goToStep(3);
-          useAppStore.getState().prevStep();
-        });
-        const state = useAppStore.getState();
-        expect(state.currentStep).toBe(2);
+        useAppStore.getState().workflow.setCurrentStep(3);
+        useAppStore.getState().workflow.prevStep();
+        expect(useAppStore.getState().workflow.currentStep).toBe(2);
       });
 
       it('should not go below step 1', () => {
-        act(() => {
-          useAppStore.getState().prevStep();
-        });
-        const state = useAppStore.getState();
-        expect(state.currentStep).toBe(1);
+        useAppStore.getState().workflow.prevStep();
+        expect(useAppStore.getState().workflow.currentStep).toBe(1);
       });
     });
 
-    describe('goToStep', () => {
-      it('should navigate to specific step', () => {
-        act(() => {
-          useAppStore.getState().goToStep(3);
-        });
-        const state = useAppStore.getState();
-        expect(state.currentStep).toBe(3);
-      });
-
-      it('should clamp step to valid range', () => {
-        act(() => {
-          useAppStore.getState().goToStep(0);
-        });
-        const state = useAppStore.getState();
-        expect(state.currentStep).toBe(1);
-
-        act(() => {
-          useAppStore.getState().goToStep(5);
-        });
-        const state2 = useAppStore.getState();
-        expect(state2.currentStep).toBe(4);
+    describe('setCurrentStep', () => {
+      it('should navigate to a specific step', () => {
+        useAppStore.getState().workflow.setCurrentStep(3);
+        expect(useAppStore.getState().workflow.currentStep).toBe(3);
       });
     });
 
-    describe('resetStep', () => {
+    describe('reset', () => {
       it('should reset to step 1', () => {
-        act(() => {
-          useAppStore.getState().goToStep(3);
-          useAppStore.getState().resetStep();
-        });
-        const state = useAppStore.getState();
-        expect(state.currentStep).toBe(1);
+        useAppStore.getState().workflow.setCurrentStep(3);
+        useAppStore.getState().workflow.reset();
+        expect(useAppStore.getState().workflow.currentStep).toBe(1);
       });
     });
   });
 
   describe('Job Offer Actions', () => {
-    describe('setJobOfferText', () => {
-      it('should set job offer text', () => {
-        act(() => {
-          useAppStore.getState().setJobOfferText('Test job offer text');
-        });
-        const state = useAppStore.getState();
-        expect(state.jobOffer.text).toBe('Test job offer text');
-      });
+    it('should set job offer text', () => {
+      useAppStore.getState().jobOffer.setText('Test job offer text');
+      expect(useAppStore.getState().jobOffer.text).toBe('Test job offer text');
     });
 
-    describe('setJobOfferLoading', () => {
-      it('should set loading state', () => {
-        act(() => {
-          useAppStore.getState().setJobOfferLoading(true);
-        });
-        const state = useAppStore.getState();
-        expect(state.jobOffer.loading).toBe(true);
-      });
+    it('should overwrite existing job offer text', () => {
+      useAppStore.getState().jobOffer.setText('First');
+      useAppStore.getState().jobOffer.setText('Second');
+      expect(useAppStore.getState().jobOffer.text).toBe('Second');
     });
 
-    describe('setJobOfferError', () => {
-      it('should set error', () => {
-        act(() => {
-          useAppStore.getState().setJobOfferError('Test error');
-        });
-        const state = useAppStore.getState();
-        expect(state.jobOffer.error).toBe('Test error');
-      });
-
-      it('should clear error when set to null', () => {
-        act(() => {
-          useAppStore.getState().setJobOfferError('Test error');
-          useAppStore.getState().setJobOfferError(null);
-        });
-        const state = useAppStore.getState();
-        expect(state.jobOffer.error).toBeNull();
-      });
+    it('should clear job offer text', () => {
+      useAppStore.getState().jobOffer.setText('Test text');
+      useAppStore.getState().jobOffer.clear();
+      expect(useAppStore.getState().jobOffer.text).toBe('');
     });
 
-    describe('resetJobOffer', () => {
-      it('should reset job offer state', () => {
-        act(() => {
-          useAppStore.getState().setJobOfferText('Test text');
-          useAppStore.getState().setJobOfferLoading(true);
-          useAppStore.getState().setJobOfferError('Test error');
-          useAppStore.getState().resetJobOffer();
-        });
-        const state = useAppStore.getState();
-        expect(state.jobOffer.text).toBe('');
-        expect(state.jobOffer.loading).toBe(false);
-        expect(state.jobOffer.error).toBeNull();
-      });
+    it('should remain empty when clearing an already empty job offer', () => {
+      useAppStore.getState().jobOffer.clear();
+      expect(useAppStore.getState().jobOffer.text).toBe('');
     });
   });
 
   describe('Keywords Actions', () => {
-    describe('setKeywords', () => {
-      it('should set keywords', () => {
-        act(() => {
-          useAppStore.getState().setKeywords(['Go', 'Python', 'Docker']);
-        });
-        const state = useAppStore.getState();
-        expect(state.keywords.items).toEqual(['Go', 'Python', 'Docker']);
-      });
+    it('should set keywords', () => {
+      useAppStore.getState().keywords.setItems(['Go', 'Python', 'Docker']);
+      expect(useAppStore.getState().keywords.items).toEqual(['Go', 'Python', 'Docker']);
     });
 
-    describe('setKeywordsLoading', () => {
-      it('should set loading state', () => {
-        act(() => {
-          useAppStore.getState().setKeywordsLoading(true);
-        });
-        const state = useAppStore.getState();
-        expect(state.keywords.loading).toBe(true);
-      });
+    it('should add a keyword', () => {
+      useAppStore.getState().keywords.add('Go');
+      expect(useAppStore.getState().keywords.items).toEqual(['Go']);
     });
 
-    describe('setKeywordsError', () => {
-      it('should set error', () => {
-        act(() => {
-          useAppStore.getState().setKeywordsError('Test error');
-        });
-        const state = useAppStore.getState();
-        expect(state.keywords.error).toBe('Test error');
-      });
+    it('should append multiple keywords in order', () => {
+      useAppStore.getState().keywords.add('Go');
+      useAppStore.getState().keywords.add('Python');
+      expect(useAppStore.getState().keywords.items).toEqual(['Go', 'Python']);
     });
 
-    describe('resetKeywords', () => {
-      it('should reset keywords state', () => {
-        act(() => {
-          useAppStore.getState().setKeywords(['Go', 'Python']);
-          useAppStore.getState().setKeywordsLoading(true);
-          useAppStore.getState().setKeywordsError('Test error');
-          useAppStore.getState().resetKeywords();
-        });
-        const state = useAppStore.getState();
-        expect(state.keywords.items).toEqual([]);
-        expect(state.keywords.loading).toBe(false);
-        expect(state.keywords.error).toBeNull();
-      });
+    it('should remove a specific keyword', () => {
+      useAppStore.getState().keywords.setItems(['Go', 'Python', 'Docker']);
+      useAppStore.getState().keywords.remove('Python');
+      expect(useAppStore.getState().keywords.items).toEqual(['Go', 'Docker']);
+    });
+
+    it('should leave items unchanged when removing a non-existent keyword', () => {
+      useAppStore.getState().keywords.setItems(['Go']);
+      useAppStore.getState().keywords.remove('Rust');
+      expect(useAppStore.getState().keywords.items).toEqual(['Go']);
+    });
+
+    it('should clear all keywords', () => {
+      useAppStore.getState().keywords.setItems(['Go', 'Python']);
+      useAppStore.getState().keywords.clear();
+      expect(useAppStore.getState().keywords.items).toEqual([]);
     });
   });
 
   describe('Profiles Actions', () => {
-    describe('setProfiles', () => {
-      it('should set profiles', () => {
-        const profiles = [
-          { id: 1, name: 'Profile 1', title: 'Dev', summary: 'Test' },
-          { id: 2, name: 'Profile 2', title: 'Dev2', summary: 'Test2' },
-        ];
-        act(() => {
-          useAppStore.getState().setProfiles(profiles);
-        });
-        const state = useAppStore.getState();
-        expect(state.profiles.list).toEqual(profiles);
-      });
+    it('should set profiles', () => {
+      const profiles = [sampleProfile(1), sampleProfile(2)];
+      useAppStore.getState().profiles.setItems(profiles);
+      expect(useAppStore.getState().profiles.items).toEqual(profiles);
     });
 
-    describe('selectProfile', () => {
-      it('should select a profile', () => {
-        const profiles = [{ id: 1, name: 'Profile 1', title: 'Dev', summary: 'Test' }];
-        act(() => {
-          useAppStore.getState().setProfiles(profiles);
-          useAppStore.getState().selectProfile(1);
-        });
-        const state = useAppStore.getState();
-        expect(state.profiles.selectedId).toBe(1);
-      });
+    it('should add a profile', () => {
+      useAppStore.getState().profiles.add(sampleProfile(1));
+      useAppStore.getState().profiles.add(sampleProfile(2));
+      expect(useAppStore.getState().profiles.items).toEqual([sampleProfile(1), sampleProfile(2)]);
     });
 
-    describe('setProfilesLoading', () => {
-      it('should set loading state', () => {
-        act(() => {
-          useAppStore.getState().setProfilesLoading(true);
-        });
-        const state = useAppStore.getState();
-        expect(state.profiles.loading).toBe(true);
-      });
+    it('should select a profile by id', () => {
+      useAppStore.getState().profiles.setItems([sampleProfile(1)]);
+      useAppStore.getState().profiles.setSelectedId(1);
+      expect(useAppStore.getState().profiles.selectedId).toBe(1);
     });
 
-    describe('setProfilesError', () => {
-      it('should set error', () => {
-        act(() => {
-          useAppStore.getState().setProfilesError('Test error');
-        });
-        const state = useAppStore.getState();
-        expect(state.profiles.error).toBe('Test error');
-      });
+    it('should deselect a profile when set to null', () => {
+      useAppStore.getState().profiles.setSelectedId(1);
+      useAppStore.getState().profiles.setSelectedId(null);
+      expect(useAppStore.getState().profiles.selectedId).toBeNull();
     });
 
-    describe('resetProfiles', () => {
-      it('should reset profiles state', () => {
-        act(() => {
-          useAppStore.getState().setProfiles([{ id: 1, name: 'Test', title: 'Test', summary: 'Test' }]);
-          useAppStore.getState().selectProfile(1);
-          useAppStore.getState().setProfilesLoading(true);
-          useAppStore.getState().setProfilesError('Test error');
-          useAppStore.getState().resetProfiles();
-        });
-        const state = useAppStore.getState();
-        expect(state.profiles.list).toEqual([]);
-        expect(state.profiles.selectedId).toBeNull();
-        expect(state.profiles.loading).toBe(false);
-        expect(state.profiles.error).toBeNull();
-      });
+    it('should clear profiles and selection', () => {
+      useAppStore.getState().profiles.setItems([sampleProfile(1)]);
+      useAppStore.getState().profiles.setSelectedId(1);
+      useAppStore.getState().profiles.clear();
+      const { items, selectedId } = useAppStore.getState().profiles;
+      expect(items).toEqual([]);
+      expect(selectedId).toBeNull();
+    });
+
+    it('should replace existing profiles when setting items', () => {
+      useAppStore.getState().profiles.setItems([sampleProfile(1), sampleProfile(2)]);
+      useAppStore.getState().profiles.setItems([sampleProfile(3)]);
+      expect(useAppStore.getState().profiles.items).toEqual([sampleProfile(3)]);
     });
   });
 
-  describe('Skills Actions', () => {
-    describe('setAllSkills', () => {
-      it('should set all skills', () => {
-        const skills = [
-          { id: 1, name: 'Go', description: 'Go lang', source: 'ESCO', skill_type: 'Programming' },
-        ];
-        act(() => {
-          useAppStore.getState().setAllSkills(skills);
-        });
-        const state = useAppStore.getState();
-        expect(state.skills.allSkills).toEqual(skills);
-      });
+  describe('Profile Skills Actions', () => {
+    it('should set profile skills', () => {
+      const skills = [sampleProfileSkill(1), sampleProfileSkill(2)];
+      useAppStore.getState().profileSkills.setItems(skills);
+      expect(useAppStore.getState().profileSkills.items).toEqual(skills);
     });
 
-    describe('setProfileSkills', () => {
-      it('should set profile skills', () => {
-        const profileSkills = [
-          { id: 1, profile_id: 1, skill_id: 1, skill_name: 'Go', level: 'Expert', experience_years: 5 },
-        ];
-        act(() => {
-          useAppStore.getState().setProfileSkills(profileSkills);
-        });
-        const state = useAppStore.getState();
-        expect(state.skills.profileSkills).toEqual(profileSkills);
-      });
+    it('should add a profile skill', () => {
+      useAppStore.getState().profileSkills.add(sampleProfileSkill(1));
+      useAppStore.getState().profileSkills.add(sampleProfileSkill(2));
+      expect(useAppStore.getState().profileSkills.items).toEqual([
+        sampleProfileSkill(1),
+        sampleProfileSkill(2),
+      ]);
     });
 
-    describe('setMatchedSkills', () => {
-      it('should set matched skills', () => {
-        const matchedSkills = [
-          { skill_id: 1, skill_name: 'Go', match_type: 'Exact', confidence: 0.95, source: 'ESCO' },
-        ];
-        act(() => {
-          useAppStore.getState().setMatchedSkills(matchedSkills);
-        });
-        const state = useAppStore.getState();
-        expect(state.skills.matchedSkills).toEqual(matchedSkills);
-      });
-    });
-
-    describe('setUnmatchedKeywords', () => {
-      it('should set unmatched keywords', () => {
-        act(() => {
-          useAppStore.getState().setUnmatchedKeywords(['Unknown1', 'Unknown2']);
-        });
-        const state = useAppStore.getState();
-        expect(state.skills.unmatchedKeywords).toEqual(['Unknown1', 'Unknown2']);
-      });
-    });
-
-    describe('setSkillsLoading', () => {
-      it('should set loading state', () => {
-        act(() => {
-          useAppStore.getState().setSkillsLoading(true);
-        });
-        const state = useAppStore.getState();
-        expect(state.skills.loading).toBe(true);
-      });
-    });
-
-    describe('setSkillsError', () => {
-      it('should set error', () => {
-        act(() => {
-          useAppStore.getState().setSkillsError('Test error');
-        });
-        const state = useAppStore.getState();
-        expect(state.skills.error).toBe('Test error');
-      });
-    });
-
-    describe('resetSkills', () => {
-      it('should reset skills state', () => {
-        act(() => {
-          useAppStore.getState().setAllSkills([{ id: 1, name: 'Go', description: 'Test', source: 'ESCO', skill_type: 'Programming' }]);
-          useAppStore.getState().setProfileSkills([{ id: 1, profile_id: 1, skill_id: 1, skill_name: 'Go', level: 'Expert', experience_years: 5 }]);
-          useAppStore.getState().setMatchedSkills([{ skill_id: 1, skill_name: 'Go', match_type: 'Exact', confidence: 0.95, source: 'ESCO' }]);
-          useAppStore.getState().setUnmatchedKeywords(['Unknown']);
-          useAppStore.getState().setSkillsLoading(true);
-          useAppStore.getState().setSkillsError('Test error');
-          useAppStore.getState().resetSkills();
-        });
-        const state = useAppStore.getState();
-        expect(state.skills.allSkills).toEqual([]);
-        expect(state.skills.profileSkills).toEqual([]);
-        expect(state.skills.matchedSkills).toEqual([]);
-        expect(state.skills.unmatchedKeywords).toEqual([]);
-        expect(state.skills.loading).toBe(false);
-        expect(state.skills.error).toBeNull();
-      });
+    it('should clear profile skills', () => {
+      useAppStore.getState().profileSkills.setItems([sampleProfileSkill(1)]);
+      useAppStore.getState().profileSkills.clear();
+      expect(useAppStore.getState().profileSkills.items).toEqual([]);
     });
   });
 
-  describe('Resume Actions', () => {
-    describe('setResumeText', () => {
-      it('should set resume text', () => {
-        act(() => {
-          useAppStore.getState().setResumeText('Test resume text');
-        });
-        const state = useAppStore.getState();
-        expect(state.resume.text).toBe('Test resume text');
-      });
+  describe('Database Skills Actions', () => {
+    it('should set database skills', () => {
+      const skills = [sampleSkill(1), sampleSkill(2)];
+      useAppStore.getState().databaseSkills.setItems(skills);
+      expect(useAppStore.getState().databaseSkills.items).toEqual(skills);
     });
 
-    describe('setResumeHtml', () => {
-      it('should set resume HTML', () => {
-        act(() => {
-          useAppStore.getState().setResumeHtml('<p>Test resume HTML</p>');
-        });
-        const state = useAppStore.getState();
-        expect(state.resume.html).toBe('<p>Test resume HTML</p>');
-      });
-    });
-
-    describe('setResumeLoading', () => {
-      it('should set loading state', () => {
-        act(() => {
-          useAppStore.getState().setResumeLoading(true);
-        });
-        const state = useAppStore.getState();
-        expect(state.resume.loading).toBe(true);
-      });
-    });
-
-    describe('setResumeError', () => {
-      it('should set error', () => {
-        act(() => {
-          useAppStore.getState().setResumeError('Test error');
-        });
-        const state = useAppStore.getState();
-        expect(state.resume.error).toBe('Test error');
-      });
-    });
-
-    describe('resetResume', () => {
-      it('should reset resume state', () => {
-        act(() => {
-          useAppStore.getState().setResumeText('Test text');
-          useAppStore.getState().setResumeHtml('<p>Test HTML</p>');
-          useAppStore.getState().setResumeLoading(true);
-          useAppStore.getState().setResumeError('Test error');
-          useAppStore.getState().resetResume();
-        });
-        const state = useAppStore.getState();
-        expect(state.resume.text).toBe('');
-        expect(state.resume.html).toBe('');
-        expect(state.resume.loading).toBe(false);
-        expect(state.resume.error).toBeNull();
-      });
+    it('should clear database skills', () => {
+      useAppStore.getState().databaseSkills.setItems([sampleSkill(1)]);
+      useAppStore.getState().databaseSkills.clear();
+      expect(useAppStore.getState().databaseSkills.items).toEqual([]);
     });
   });
 
-  describe('UI Actions', () => {
-    describe('addToast', () => {
-      it('should add a toast notification', () => {
-        act(() => {
-          useAppStore.getState().addToast({ id: '1', type: 'success', message: 'Test message' });
-        });
-        const state = useAppStore.getState();
-        expect(state.ui.toasts.length).toBe(1);
-        expect(state.ui.toasts[0].message).toBe('Test message');
-      });
+  describe('Loading Actions', () => {
+    it('should set loading state with default empty message', () => {
+      useAppStore.getState().loading.setLoading(true);
+      const { isLoading, message } = useAppStore.getState().loading;
+      expect(isLoading).toBe(true);
+      expect(message).toBe('');
     });
 
-    describe('removeToast', () => {
-      it('should remove a toast by id', () => {
-        act(() => {
-          useAppStore.getState().addToast({ id: '1', type: 'success', message: 'Test message' });
-          useAppStore.getState().removeToast('1');
-        });
-        const state = useAppStore.getState();
-        expect(state.ui.toasts.length).toBe(0);
-      });
+    it('should set loading state with a message', () => {
+      useAppStore.getState().loading.setLoading(true, 'Loading profiles...');
+      const { isLoading, message } = useAppStore.getState().loading;
+      expect(isLoading).toBe(true);
+      expect(message).toBe('Loading profiles...');
     });
 
-    describe('clearToasts', () => {
-      it('should clear all toasts', () => {
-        act(() => {
-          useAppStore.getState().addToast({ id: '1', type: 'success', message: 'Test 1' });
-          useAppStore.getState().addToast({ id: '2', type: 'error', message: 'Test 2' });
-          useAppStore.getState().clearToasts();
-        });
-        const state = useAppStore.getState();
-        expect(state.ui.toasts.length).toBe(0);
-      });
+    it('should clear loading state and message', () => {
+      useAppStore.getState().loading.setLoading(true, 'Working...');
+      useAppStore.getState().loading.setLoading(false);
+      const { isLoading, message } = useAppStore.getState().loading;
+      expect(isLoading).toBe(false);
+      expect(message).toBe('');
+    });
+  });
+
+  describe('Error Actions', () => {
+    it('should set an error message', () => {
+      useAppStore.getState().error.setError('Test error');
+      expect(useAppStore.getState().error.message).toBe('Test error');
     });
 
-    describe('setModal', () => {
-      it('should set modal state', () => {
-        act(() => {
-          useAppStore.getState().setModal({ isOpen: true, content: 'Test content', onClose: () => {} });
-        });
-        const state = useAppStore.getState();
-        expect(state.ui.modal.isOpen).toBe(true);
-        expect(state.ui.modal.content).toBe('Test content');
-      });
+    it('should set an error message with details', () => {
+      useAppStore.getState().error.setError('Test error', 'Stack trace details');
+      const { message, details } = useAppStore.getState().error;
+      expect(message).toBe('Test error');
+      expect(details).toBe('Stack trace details');
+    });
 
-      it('should close modal', () => {
-        act(() => {
-          useAppStore.getState().setModal({ isOpen: false, content: '', onClose: () => {} });
-        });
-        const state = useAppStore.getState();
-        expect(state.ui.modal.isOpen).toBe(false);
+    it('should default details to null when not provided', () => {
+      useAppStore.getState().error.setError('Test error');
+      expect(useAppStore.getState().error.details).toBeNull();
+    });
+
+    it('should clear the error', () => {
+      useAppStore.getState().error.setError('Test error', 'Details');
+      useAppStore.getState().error.clearError();
+      const { message, details } = useAppStore.getState().error;
+      expect(message).toBeNull();
+      expect(details).toBeNull();
+    });
+  });
+
+  describe('Toast Actions', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('should add a toast with a generated id', () => {
+      useAppStore.getState().toasts.addToast({ type: 'success', message: 'Test message' });
+      const { toasts } = useAppStore.getState().toasts;
+      expect(toasts.length).toBe(1);
+      expect(toasts[0].message).toBe('Test message');
+      expect(toasts[0].type).toBe('success');
+      expect(toasts[0].id).toBeTruthy();
+    });
+
+    it('should add multiple toasts', () => {
+      vi.setSystemTime(1000);
+      useAppStore.getState().toasts.addToast({ type: 'success', message: 'Test 1' });
+      vi.setSystemTime(2000);
+      useAppStore.getState().toasts.addToast({ type: 'error', message: 'Test 2' });
+      const { toasts } = useAppStore.getState().toasts;
+      expect(toasts.length).toBe(2);
+      expect(toasts[0].message).toBe('Test 1');
+      expect(toasts[1].message).toBe('Test 2');
+      expect(toasts[0].id).not.toBe(toasts[1].id);
+    });
+
+    it('should remove a toast by id', () => {
+      useAppStore.getState().toasts.addToast({ type: 'success', message: 'Test message' });
+      const id = useAppStore.getState().toasts.toasts[0].id;
+      useAppStore.getState().toasts.removeToast(id);
+      expect(useAppStore.getState().toasts.toasts.length).toBe(0);
+    });
+
+    it('should clear all toasts', () => {
+      useAppStore.getState().toasts.addToast({ type: 'success', message: 'Test 1' });
+      useAppStore.getState().toasts.addToast({ type: 'error', message: 'Test 2' });
+      useAppStore.getState().toasts.clearToasts();
+      expect(useAppStore.getState().toasts.toasts).toEqual([]);
+    });
+
+    it('should auto-remove a toast after its duration', () => {
+      useAppStore.getState().toasts.addToast({
+        type: 'info',
+        message: 'Auto dismiss',
+        duration: 1000,
       });
+      expect(useAppStore.getState().toasts.toasts.length).toBe(1);
+      vi.advanceTimersByTime(1000);
+      expect(useAppStore.getState().toasts.toasts.length).toBe(0);
     });
   });
 
   describe('Full Reset', () => {
     it('should reset entire store to initial state', () => {
-      act(() => {
-        useAppStore.getState().goToStep(3);
-        useAppStore.getState().setJobOfferText('Test text');
-        useAppStore.getState().setKeywords(['Go', 'Python']);
-        useAppStore.getState().setProfiles([{ id: 1, name: 'Test', title: 'Test', summary: 'Test' }]);
-        useAppStore.getState().selectProfile(1);
-        useAppStore.getState().setAllSkills([{ id: 1, name: 'Go', description: 'Test', source: 'ESCO', skill_type: 'Programming' }]);
-        useAppStore.getState().setResumeText('Test resume');
-        useAppStore.getState().addToast({ id: '1', type: 'success', message: 'Test' });
-        useAppStore.getState().reset();
-      });
+      useAppStore.getState().workflow.setCurrentStep(3);
+      useAppStore.getState().jobOffer.setText('Test text');
+      useAppStore.getState().keywords.setItems(['Go', 'Python']);
+      useAppStore.getState().profiles.setItems([sampleProfile(1)]);
+      useAppStore.getState().profiles.setSelectedId(1);
+      useAppStore.getState().profileSkills.setItems([sampleProfileSkill(1)]);
+      useAppStore.getState().databaseSkills.setItems([sampleSkill(1)]);
+      useAppStore.getState().loading.setLoading(true, 'Loading');
+      useAppStore.getState().error.setError('Test error', 'Details');
+      useAppStore.getState().toasts.addToast({ type: 'success', message: 'Test' });
+
+      useAppStore.getState().resetAll();
+
       const state = useAppStore.getState();
-      expect(state.currentStep).toBe(1);
+      expect(state.workflow.currentStep).toBe(1);
       expect(state.jobOffer.text).toBe('');
       expect(state.keywords.items).toEqual([]);
-      expect(state.profiles.list).toEqual([]);
+      expect(state.profiles.items).toEqual([]);
       expect(state.profiles.selectedId).toBeNull();
-      expect(state.skills.allSkills).toEqual([]);
-      expect(state.resume.text).toBe('');
-      expect(state.ui.toasts).toEqual([]);
+      expect(state.profileSkills.items).toEqual([]);
+      expect(state.databaseSkills.items).toEqual([]);
+      expect(state.loading.isLoading).toBe(false);
+      expect(state.loading.message).toBe('');
+      expect(state.error.message).toBeNull();
+      expect(state.error.details).toBeNull();
+      expect(state.toasts.toasts).toEqual([]);
     });
   });
 
-  describe('Selectors', () => {
-    it('should get current step', () => {
+  describe('Helper Functions', () => {
+    it('should get the selected profile and return null when none selected', () => {
       const state = useAppStore.getState();
-      expect(state.currentStep).toBe(1);
+      expect(getSelectedProfile(state)).toBeNull();
+
+      useAppStore.getState().profiles.setItems([sampleProfile(1), sampleProfile(2)]);
+      useAppStore.getState().profiles.setSelectedId(2);
+      expect(getSelectedProfile(useAppStore.getState())).toEqual(sampleProfile(2));
     });
 
-    it('should get selected profile', () => {
-      const profiles = [{ id: 1, name: 'Profile 1', title: 'Dev', summary: 'Test' }];
-      act(() => {
-        useAppStore.getState().setProfiles(profiles);
-        useAppStore.getState().selectProfile(1);
-      });
+    it('should compute matched and unmatched keywords', () => {
+      useAppStore.getState().databaseSkills.setItems([
+        { ...sampleSkill(1), name: 'Go programming' },
+        { ...sampleSkill(2), name: 'Docker' },
+      ]);
+      useAppStore.getState().keywords.setItems(['Go', 'Docker', 'Unknown']);
       const state = useAppStore.getState();
-      expect(state.selectedProfile).toEqual(profiles[0]);
+      const matched = getMatchedKeywords(state);
+      const unmatched = getUnmatchedKeywords(state);
+      expect(matched).toContain('Go');
+      expect(matched).toContain('Docker');
+      expect(unmatched).toEqual(['Unknown']);
     });
 
-    it('should return null for non-existent profile', () => {
-      const profiles = [{ id: 1, name: 'Profile 1', title: 'Dev', summary: 'Test' }];
-      act(() => {
-        useAppStore.getState().setProfiles(profiles);
-      });
+    it('should check whether the workflow can proceed to the next step', () => {
       const state = useAppStore.getState();
-      expect(state.selectedProfile).toBeNull();
+      // Step 1 requires job offer text
+      expect(canProceedToNextStep(state)).toBe(false);
+      useAppStore.getState().jobOffer.setText('Job offer');
+      expect(canProceedToNextStep(useAppStore.getState())).toBe(true);
+      // Step 2 requires keywords
+      useAppStore.getState().workflow.setCurrentStep(2);
+      expect(canProceedToNextStep(useAppStore.getState())).toBe(false);
+      useAppStore.getState().keywords.add('Go');
+      expect(canProceedToNextStep(useAppStore.getState())).toBe(true);
+      // Step 3 requires a selected profile
+      useAppStore.getState().workflow.setCurrentStep(3);
+      expect(canProceedToNextStep(useAppStore.getState())).toBe(false);
+      useAppStore.getState().profiles.add(sampleProfile(1));
+      useAppStore.getState().profiles.setSelectedId(1);
+      expect(canProceedToNextStep(useAppStore.getState())).toBe(true);
+      // Step 4 always allowed
+      useAppStore.getState().workflow.setCurrentStep(4);
+      expect(canProceedToNextStep(useAppStore.getState())).toBe(true);
     });
   });
 });

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -40,7 +41,8 @@ func main() {
 		defer sqlRepo.Close()
 
 		// Run migrations
-		if err := sqlRepo.RunMigrations("migrations"); err != nil {
+		err := sqlRepo.RunMigrations("migrations")
+		if err != nil {
 			log.Printf("Warning: failed to run migrations: %v", err)
 		} else {
 			log.Println("SQL migrations applied successfully")
@@ -69,7 +71,10 @@ func main() {
 	// Start server in a goroutine
 	go func() {
 		log.Printf("Starting server on port %s...", cfg.Port)
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+
+		err := server.ListenAndServe()
+
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("Server error: %v", err)
 		}
 	}()

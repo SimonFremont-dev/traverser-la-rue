@@ -1,43 +1,58 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Step3_SkillMatching } from './Step3_SkillMatching';
+import { useAppStore } from '../stores/useAppStore';
+
+// Hoisted shared mock for navigation
+const mocks = vi.hoisted(() => ({
+  navigate: vi.fn(),
+}));
 
 // Mock child components
-jest.mock('../components/Layout', () => ({
+vi.mock('../components/Layout', () => ({
   Layout: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="layout">{children}</div>
   ),
 }));
 
-jest.mock('../components/Profile', () => ({
+vi.mock('../components/Profile', () => ({
   ProfileSelector: () => <div data-testid="profile-selector" />,
 }));
 
-jest.mock('../components/Keywords', () => ({
+vi.mock('../components/Keywords', () => ({
   KeywordList: () => <div data-testid="keyword-list" />,
 }));
 
-jest.mock('../components/Skills', () => ({
+vi.mock('../components/Skills', () => ({
   SkillMatcher: () => <div data-testid="skill-matcher" />,
   SkillAdder: () => <div data-testid="skill-adder" />,
 }));
 
-// Mock hooks
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
-  useNavigate: () => mockNavigate,
+vi.mock('../components/common', () => ({
+  Card: ({ children }: { children: React.ReactNode }) => <div data-testid="card">{children}</div>,
 }));
+
+// Mock navigation
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+  return {
+    ...actual,
+    useNavigate: () => mocks.navigate,
+  };
+});
 
 describe('Step3_SkillMatching', () => {
   beforeEach(() => {
-    jest.spyOn(console, 'log').mockImplementation(() => {});
-    jest.clearAllMocks();
+    // Reset the nested store between tests
+    useAppStore.getState().resetAll();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('renders without crashing', () => {
@@ -56,7 +71,9 @@ describe('Step3_SkillMatching', () => {
       </MemoryRouter>
     );
     expect(screen.getByRole('heading', { name: 'Step 3: Skill Matching' })).toBeInTheDocument();
-    expect(screen.getByText('Match your skills against the job offer requirements.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Match your skills against the job offer requirements.')
+    ).toBeInTheDocument();
   });
 
   it('renders all child components', () => {
@@ -79,7 +96,7 @@ describe('Step3_SkillMatching', () => {
     );
     const backButton = screen.getByRole('button', { name: 'Back' });
     const nextButton = screen.getByRole('button', { name: /Next.*Generate Resume/ });
-    
+
     expect(backButton).toBeInTheDocument();
     expect(nextButton).toBeInTheDocument();
   });
@@ -92,8 +109,8 @@ describe('Step3_SkillMatching', () => {
     );
     const backButton = screen.getByRole('button', { name: 'Back' });
     fireEvent.click(backButton);
-    
-    expect(mockNavigate).toHaveBeenCalledWith('/step2');
+
+    expect(mocks.navigate).toHaveBeenCalledWith('/step2');
   });
 
   it('navigates to step4 when Next button is clicked', () => {
@@ -104,8 +121,8 @@ describe('Step3_SkillMatching', () => {
     );
     const nextButton = screen.getByRole('button', { name: /Next.*Generate Resume/ });
     fireEvent.click(nextButton);
-    
-    expect(mockNavigate).toHaveBeenCalledWith('/step4');
+
+    expect(mocks.navigate).toHaveBeenCalledWith('/step4');
   });
 
   it('has proper container styling', () => {

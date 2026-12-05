@@ -1,13 +1,6 @@
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
-import {
-  Profile,
-  ProfileSkill,
-  Skill,
-  WorkflowStep,
-  ToastNotification,
-  PROFICIENCY_LEVELS,
-} from '../types';
+import { Profile, ProfileSkill, Skill, WorkflowStep, ToastNotification } from '../types';
 
 // ============================================================================
 // State Interfaces
@@ -101,7 +94,7 @@ interface AppState {
 
 const initialWorkflowStep: WorkflowStep = 1;
 
-const useAppStore = create<AppState>()(
+export const useAppStore = create<AppState>()(
   devtools(
     persist(
       (set, get) => ({
@@ -133,12 +126,10 @@ const useAppStore = create<AppState>()(
           items: [],
           selectedId: null,
           setItems: (items) => set({ profiles: { ...get().profiles, items } }),
-          setSelectedId: (selectedId) =>
-            set({ profiles: { ...get().profiles, selectedId } }),
+          setSelectedId: (selectedId) => set({ profiles: { ...get().profiles, selectedId } }),
           add: (profile) =>
             set({ profiles: { ...get().profiles, items: [...get().profiles.items, profile] } }),
-          clear: () =>
-            set({ profiles: { ...get().profiles, items: [], selectedId: null } }),
+          clear: () => set({ profiles: { ...get().profiles, items: [], selectedId: null } }),
         },
 
         // Profile Skills State
@@ -165,18 +156,21 @@ const useAppStore = create<AppState>()(
         // Workflow State
         workflow: {
           currentStep: initialWorkflowStep,
-          setCurrentStep: (step) =>
-            set({ workflow: { ...get().workflow, currentStep: step } }),
+          setCurrentStep: (step) => set({ workflow: { ...get().workflow, currentStep: step } }),
           nextStep: () => {
             const currentStep = get().workflow.currentStep;
             if (currentStep < 4) {
-              set({ workflow: { ...get().workflow, currentStep: (currentStep + 1) as WorkflowStep } });
+              set({
+                workflow: { ...get().workflow, currentStep: (currentStep + 1) as WorkflowStep },
+              });
             }
           },
           prevStep: () => {
             const currentStep = get().workflow.currentStep;
             if (currentStep > 1) {
-              set({ workflow: { ...get().workflow, currentStep: (currentStep - 1) as WorkflowStep } });
+              set({
+                workflow: { ...get().workflow, currentStep: (currentStep - 1) as WorkflowStep },
+              });
             }
           },
           reset: () => set({ workflow: { ...get().workflow, currentStep: initialWorkflowStep } }),
@@ -186,16 +180,17 @@ const useAppStore = create<AppState>()(
         loading: {
           isLoading: false,
           message: '',
-          setLoading: (isLoading, message = '') =>
-            set({ loading: { isLoading, message } }),
+          setLoading: (isLoading: boolean, message: string = '') =>
+            set({ loading: { ...get().loading, isLoading, message } }),
         },
 
         // Error State
         error: {
           message: null,
           details: null,
-          setError: (message, details = null) => set({ error: { message, details } }),
-          clearError: () => set({ error: { message: null, details: null } }),
+          setError: (message: string, details: string | null = null) =>
+            set({ error: { ...get().error, message, details } }),
+          clearError: () => set({ error: { ...get().error, message: null, details: null } }),
         },
 
         // Toast State
@@ -339,7 +334,7 @@ export const useAppState = () => useAppStore((state) => state);
 
 /** Get selected profile */
 export const getSelectedProfile = (state: AppState): Profile | null => {
-  const { profiles, workflow } = state;
+  const { profiles } = state;
   if (!profiles.selectedId) return null;
   return profiles.items.find((p) => p.id === profiles.selectedId) || null;
 };
@@ -372,9 +367,7 @@ export const getMatchedKeywords = (state: AppState): string[] => {
 
   const dbSkillNames = databaseSkills.items.map((s) => s.name.toLowerCase());
   return keywords.items.filter((k) =>
-    dbSkillNames.some((name) =>
-      name.includes(k.toLowerCase()) || k.toLowerCase().includes(name)
-    )
+    dbSkillNames.some((name) => name.includes(k.toLowerCase()) || k.toLowerCase().includes(name))
   );
 };
 

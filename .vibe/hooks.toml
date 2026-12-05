@@ -1,0 +1,22 @@
+# Mistral Vibe Code CLI hooks for this repo.
+# Docs: https://docs.mistral.ai/vibe/code/cli/hooks
+# Loaded only when this directory is a trusted folder.
+
+[[hooks]]
+name = "ding"
+type = "notification"
+command = "sh .vibe/hooks/notify.sh"
+timeout = 10.0
+strict = false
+description = "Play the ding sound (.vibe/hooks/sounds/totaly_spies.wav) when Vibe needs you or a turn ends."
+
+
+[[hooks]]
+name = "stop-ding"
+type = "session_end"
+command = "sh .vibe/hooks/notify.sh"
+timeout = 10.0
+strict = false
+description = "Play the ding sound when a Vibe session stops."
+
+

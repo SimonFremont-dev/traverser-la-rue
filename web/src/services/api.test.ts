@@ -1,26 +1,23 @@
 /**
  * API Service Tests
- * Test the API service with MSW mocking
+ * Test the API service with MSW mocking.
+ * MSW server with handlers for all endpoints is set up globally in test/setup.ts.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import { AxiosError } from 'axios';
 import { http, HttpResponse } from 'msw';
-import { setupWorker } from 'msw';
-import { api } from './api';
-
-// Set up MSW worker for these tests
-const worker = setupWorker();
-
-// Start MSW before tests
-beforeEach(() => {
-  worker.start();
-});
-
-// Reset after each test
-afterEach(() => {
-  worker.resetHandlers();
-  worker.stop();
-});
+import api, {
+  profileApi,
+  profileSkillsApi,
+  skillsApi,
+  keywordApi,
+  matchApi,
+  resumeApi,
+  urlApi,
+  healthApi,
+} from './api';
+import { server } from '../test/setup';
 
 describe('API Service', () => {
   describe('API Instance', () => {
@@ -37,328 +34,218 @@ describe('API Service', () => {
     });
   });
 
-  describe('Profiles API', () => {
-    describe('listProfiles', () => {
+  describe('Profiles API (profileApi)', () => {
+    describe('getAll', () => {
       it('should fetch all profiles', async () => {
-        worker.use(
-          http.get('/api/profiles', () => {
-            return HttpResponse.json([
-              { id: 1, name: 'Profile 1', title: 'Developer', summary: 'Test' },
-            ]);
-          })
-        );
-
-        const response = await api.get('/profiles');
-        expect(response.status).toBe(200);
-        expect(response.data).toEqual([
-          { id: 1, name: 'Profile 1', title: 'Developer', summary: 'Test' },
-        ]);
+        const profiles = await profileApi.getAll();
+        expect(Array.isArray(profiles)).toBe(true);
+        expect(profiles.length).toBeGreaterThan(0);
+        expect(profiles[0].name).toBe('Main Profile');
       });
 
       it('should handle errors', async () => {
-        worker.use(
+        server.use(
           http.get('/api/profiles', () => {
             return HttpResponse.json({ error: 'Not found' }, { status: 404 });
           })
         );
 
-        await expect(api.get('/profiles')).rejects.toThrow('Resource not found.');
+        await expect(profileApi.getAll()).rejects.toThrow('Not found');
       });
     });
 
-    describe('createProfile', () => {
+    describe('create', () => {
       it('should create a new profile', async () => {
-        worker.use(
-          http.post('/api/profiles', async ({ request }) => {
-            const body = await request.json();
-            return HttpResponse.json({ ...body, id: 1 }, { status: 201 });
-          })
-        );
-
-        const newProfile = { name: 'New Profile', title: 'Developer', summary: 'Test' };
-        const response = await api.post('/profiles', newProfile);
-        expect(response.status).toBe(201);
-        expect(response.data.id).toBe(1);
+        const created = await profileApi.create({
+          name: 'New Profile',
+          email: 'new@example.com',
+        });
+        expect(created.id).toBeGreaterThan(0);
+        expect(created.name).toBe('New Profile');
+        expect(created.email).toBe('new@example.com');
       });
     });
 
-    describe('getProfile', () => {
+    describe('getById', () => {
       it('should fetch a specific profile', async () => {
-        worker.use(
-          http.get('/api/profiles/1', () => {
-            return HttpResponse.json({
-              id: 1,
-              name: 'Profile 1',
-              title: 'Developer',
-              summary: 'Test',
-            });
-          })
-        );
-
-        const response = await api.get('/profiles/1');
-        expect(response.status).toBe(200);
-        expect(response.data.id).toBe(1);
+        const profile = await profileApi.getById(1);
+        expect(profile.id).toBe(1);
+        expect(profile.name).toBe('Main Profile');
       });
     });
 
-    describe('updateProfile', () => {
+    describe('update', () => {
       it('should update a profile', async () => {
-        worker.use(
-          http.put('/api/profiles/1', async ({ request }) => {
-            const body = await request.json();
-            return HttpResponse.json({ ...body, id: 1 });
-          })
-        );
-
-        const updates = { name: 'Updated Profile' };
-        const response = await api.put('/profiles/1', updates);
-        expect(response.status).toBe(200);
-        expect(response.data.name).toBe('Updated Profile');
+        const updated = await profileApi.update(1, { name: 'Updated Profile' });
+        expect(updated.id).toBe(1);
+        expect(updated.name).toBe('Updated Profile');
       });
     });
   });
 
-  describe('Skills API', () => {
-    describe('listSkills', () => {
+  describe('Profile Skills API (profileSkillsApi)', () => {
+    describe('getAll', () => {
       it('should fetch profile skills', async () => {
-        worker.use(
-          http.get('/api/profiles/1/skills', () => {
-            return HttpResponse.json([
-              { id: 1, profile_id: 1, skill_id: 1, skill_name: 'Go', level: 'Expert', experience_years: 5 },
-            ]);
-          })
-        );
-
-        const response = await api.get('/profiles/1/skills');
-        expect(response.status).toBe(200);
-        expect(response.data.length).toBe(1);
+        const skills = await profileSkillsApi.getAll(1);
+        expect(skills).toHaveLength(4);
+        expect(skills.map((s) => s.skill_name)).toEqual(['Go', 'Python', 'Docker', 'Kubernetes']);
       });
     });
 
-    describe('addSkill', () => {
+    describe('add', () => {
       it('should add a skill to profile', async () => {
-        worker.use(
-          http.post('/api/profiles/1/skills', () => {
-            return HttpResponse.json([
-              { id: 1, profile_id: 1, skill_id: 1, skill_name: 'Go', level: 'Expert', experience_years: 5 },
-            ], { status: 201 });
-          })
-        );
-
-        const response = await api.post('/profiles/1/skills', { name: 'Go', level: 'Expert', experience_years: 5 });
-        expect(response.status).toBe(201);
-        expect(response.data.length).toBe(1);
+        const result = await profileSkillsApi.add(1, {
+          name: 'Go',
+          proficiency: 'Expert',
+          years: 5,
+        });
+        expect(result).toHaveLength(1);
+        expect(result[0].skill_name).toBe('Go');
+        expect(result[0].proficiency).toBe('Expert');
+        expect(result[0].years_experience).toBe(5);
       });
     });
   });
 
-  describe('Keyword Extraction API', () => {
-    describe('extractKeywords', () => {
+  describe('Keyword Extraction API (keywordApi)', () => {
+    describe('extract', () => {
       it('should extract keywords from text', async () => {
-        worker.use(
-          http.post('/api/extract-keywords', async ({ request }) => {
-            const { text } = await request.json();
-            return HttpResponse.json({
-              keywords: text.toLowerCase().split(' ').filter((w: string) => w.length > 3),
-            });
-          })
-        );
-
-        const response = await api.post('/extract-keywords', { text: 'Go Python Docker Kubernetes' });
-        expect(response.status).toBe(200);
-        expect(response.data.keywords).toContain('go');
+        const response = await keywordApi.extract('Go Python Docker Kubernetes');
+        expect(response.keywords).toContain('python');
+        expect(response.keywords).toContain('docker');
+        expect(response.keywords).toContain('kubernetes');
       });
 
       it('should handle empty text', async () => {
-        worker.use(
-          http.post('/api/extract-keywords', () => {
-            return HttpResponse.json({ keywords: [] });
-          })
-        );
-
-        const response = await api.post('/extract-keywords', { text: '' });
-        expect(response.status).toBe(200);
-        expect(response.data.keywords).toEqual([]);
+        const response = await keywordApi.extract('');
+        expect(response.keywords).toEqual([]);
       });
     });
   });
 
-  describe('Matching API', () => {
-    describe('matchProfile', () => {
+  describe('Matching API (matchApi)', () => {
+    describe('match', () => {
       it('should match profile to keywords', async () => {
-        worker.use(
-          http.post('/api/match', async ({ request }) => {
-            const { profile_id, keywords } = await request.json();
-            return HttpResponse.json({
-              profile_id,
-              matched_skills: [
-                { skill_id: 1, skill_name: 'Go', match_type: 'Exact', confidence: 0.95, source: 'ESCO' },
-              ],
-              unmatched_keywords: keywords.filter((k: string) => k !== 'Go'),
-            });
-          })
-        );
-
-        const response = await api.post('/match', {
+        const response = await matchApi.match({
           profile_id: 1,
-          keywords: ['Go', 'Python', 'Docker'],
+          keywords: ['Go', 'Python', 'Docker', 'UnknownThing'],
         });
-        expect(response.status).toBe(200);
-        expect(response.data.matched_skills.length).toBe(1);
-        expect(response.data.unmatched_keywords).toEqual(['Python', 'Docker']);
+        expect(response.matched_skills).toHaveLength(3);
+        expect(response.matched_skills.map((s) => s.skill_name)).toEqual([
+          'Go',
+          'Python',
+          'Docker',
+        ]);
+        expect(response.unmatched_keywords).toEqual(['UnknownThing']);
+        expect(response.missing_skills).toEqual([]);
       });
     });
   });
 
-  describe('Resume API', () => {
-    describe('generateResume', () => {
+  describe('Resume API (resumeApi)', () => {
+    describe('generate', () => {
       it('should generate a resume', async () => {
-        worker.use(
-          http.post('/api/resume/generate', () => {
-            return HttpResponse.text('Generated resume content');
-          })
-        );
-
-        const response = await api.post('/resume/generate', {
+        const resume = await resumeApi.generate({
           profile_id: 1,
           keywords: ['Go', 'Python'],
         });
-        expect(response.status).toBe(200);
-        expect(response.data).toBe('Generated resume content');
+        expect(typeof resume).toBe('string');
+        expect(resume).toContain('CV for ');
+        expect(resume).toContain('Email: main@example.com');
+        expect(resume).toContain('Keywords: Go, Python');
       });
     });
   });
 
-  describe('Skills API', () => {
-    describe('getAllSkills', () => {
+  describe('Skills API (skillsApi)', () => {
+    describe('getAll', () => {
       it('should fetch all skills', async () => {
-        worker.use(
-          http.get('/api/skills', () => {
-            return HttpResponse.json({
-              skills: [
-                { id: 1, name: 'Go', description: 'Go programming', source: 'ESCO', skill_type: 'Programming' },
-              ],
-              count: 1,
-            });
-          })
-        );
-
-        const response = await api.get('/skills');
-        expect(response.status).toBe(200);
-        expect(response.data.skills.length).toBe(1);
-        expect(response.data.count).toBe(1);
+        const response = await skillsApi.getAll();
+        expect(response.count).toBe(10);
+        expect(response.skills).toHaveLength(10);
+        expect(response.skills[0].name).toBe('Go');
       });
     });
   });
 
-  describe('URL Fetch API', () => {
-    describe('fetchURL', () => {
+  describe('URL Fetch API (urlApi)', () => {
+    describe('fetch', () => {
       it('should fetch URL content', async () => {
-        worker.use(
-          http.get('/api/fetch-url', ({ request }) => {
-            const url = new URL(request.url);
-            const urlParam = url.searchParams.get('url');
-            if (!urlParam) {
-              return HttpResponse.json({ error: 'URL parameter is required' }, { status: 400 });
-            }
-            return HttpResponse.json({
-              content: 'Fetched content',
-              url: urlParam,
-              status: '200 OK',
-              length: 15,
-            });
-          })
-        );
-
-        const response = await api.get('/fetch-url', { params: { url: 'http://example.com' } });
-        expect(response.status).toBe(200);
-        expect(response.data.content).toBe('Fetched content');
+        const response = await urlApi.fetch('http://example.com');
+        expect(response.url).toBe('http://example.com');
+        expect(response.status).toBe('200 OK');
+        expect(response.content).toContain('Sample job offer text');
       });
 
       it('should handle missing URL parameter', async () => {
-        worker.use(
-          http.get('/api/fetch-url', () => {
-            return HttpResponse.json({ error: 'URL parameter is required' }, { status: 400 });
-          })
-        );
-
-        await expect(api.get('/fetch-url')).rejects.toThrow('Bad request. Please check your input.');
+        await expect(urlApi.fetch('')).rejects.toThrow('URL parameter is required');
       });
     });
   });
 
-  describe('Health Check API', () => {
-    describe('healthCheck', () => {
+  describe('Health Check API (healthApi)', () => {
+    describe('check', () => {
       it('should return healthy status', async () => {
-        worker.use(
-          http.get('/api/health', () => {
-            return HttpResponse.json({
-              status: 'healthy',
-              time: new Date().toISOString(),
-              message: 'Backend is running',
-            });
-          })
-        );
-
-        const response = await api.get('/health');
-        expect(response.status).toBe(200);
-        expect(response.data.status).toBe('healthy');
+        const response = await healthApi.check();
+        expect(response.status).toBe('healthy');
+        expect(response.message).toBe('Backend is running');
       });
     });
   });
 
   describe('Error Handling', () => {
     it('should handle network errors', async () => {
-      worker.use(
+      server.use(
         http.get('/api/profiles', () => {
           return HttpResponse.error();
         })
       );
 
-      await expect(api.get('/profiles')).rejects.toThrow();
+      await expect(profileApi.getAll()).rejects.toThrow(
+        'Network error. Please check your connection.'
+      );
     });
 
     it('should handle timeout errors', async () => {
-      worker.use(
-        http.get('/api/profiles', async () => {
-          // Simulate timeout by waiting longer than the timeout
-          await new Promise((resolve) => setTimeout(resolve, 11000));
-          return HttpResponse.json([]);
+      // MSW's mocked XHR does not enforce axios timeouts, so simulate the
+      // ECONNABORTED error that axios produces on timeout via a custom adapter.
+      // This still exercises the real response interceptor of the api instance.
+      await expect(
+        api.get('/profiles', {
+          adapter: () =>
+            Promise.reject(new AxiosError('timeout of 10000ms exceeded', AxiosError.ECONNABORTED)),
         })
-      );
-
-      // This test might be flaky depending on the actual timeout
-      // In practice, we'd mock the timeout differently
+      ).rejects.toThrow('Request timeout. Please try again.');
     });
 
     it('should handle 500 server errors', async () => {
-      worker.use(
+      server.use(
         http.get('/api/profiles', () => {
-          return HttpResponse.json({ error: 'Server error' }, { status: 500 });
+          return HttpResponse.json({}, { status: 500 });
         })
       );
 
-      await expect(api.get('/profiles')).rejects.toThrow('Server error. Please try again later.');
+      await expect(profileApi.getAll()).rejects.toThrow('Server error. Please try again later.');
     });
 
     it('should handle 401 unauthorized errors', async () => {
-      worker.use(
+      server.use(
         http.get('/api/profiles', () => {
           return HttpResponse.json({ error: 'Unauthorized' }, { status: 401 });
         })
       );
 
-      await expect(api.get('/profiles')).rejects.toThrow('Unauthorized. Please log in.');
+      await expect(profileApi.getAll()).rejects.toThrow('Unauthorized. Please log in.');
     });
 
     it('should handle 403 forbidden errors', async () => {
-      worker.use(
+      server.use(
         http.get('/api/profiles', () => {
           return HttpResponse.json({ error: 'Forbidden' }, { status: 403 });
         })
       );
 
-      await expect(api.get('/profiles')).rejects.toThrow('Forbidden. You do not have permission.');
+      await expect(profileApi.getAll()).rejects.toThrow('Forbidden. You do not have permission.');
     });
   });
 });

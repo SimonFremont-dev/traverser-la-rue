@@ -1,63 +1,89 @@
 # CV Builder Frontend
 
-This directory contains the frontend UI for the CV Builder application.
+React 18 + TypeScript + Vite + Tailwind CSS frontend for the CV Builder application.
+
+## Stack
+
+- **React 18** + **TypeScript** (strict mode)
+- **Vite 5** — dev server with proxy to Go backend, production build
+- **Tailwind CSS 3** — utility-first styling
+- **Zustand** — state management with persistence
+- **Axios** — HTTP client with interceptors
+- **React Router v6** — client-side routing
+- **Vitest** + **MSW** + **Testing Library** — 392 tests
+
+## Quick Start
+
+```bash
+npm ci            # install dependencies
+npm run dev       # dev server on http://localhost:5173 (proxies /api → :8080)
+```
+
+The Go backend must be running on `http://localhost:8080` (run `make run` from the repo root).
+
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Vite dev server with hot reload (port 5173) |
+| `npm run build` | Production build → `dist/` |
+| `npm test` | Run all tests (vitest, 392 tests) |
+| `npm run test:coverage` | Tests with coverage report |
+| `npm run type-check` | TypeScript type checking (tsc --noEmit) |
+| `npm run lint` | ESLint on `src/` |
+| `npm run lint:fix` | ESLint with auto-fix |
+| `npm run format` | Format with Prettier |
+| `npm run format:check` | Check formatting |
+| `npm run preview` | Preview production build (port 4173) |
 
 ## Structure
 
-- `static/` - Static files served by the backend
-  - `index.html` - Main HTML page
-  - `styles.css` - CSS styles
-  - `app.ts` - TypeScript source code
-  - `app.js` - Compiled JavaScript (generated from app.ts)
-
-## Development
-
-### Install Dependencies
-
-```bash
-cd web
-npm install
+```
+src/
+├── types/          # TypeScript type definitions (match Go models)
+├── services/       # Axios API layer with interceptors
+├── stores/         # Zustand store (nested slices, persistence)
+├── hooks/          # Custom hooks (useApi, useProfiles, useSkills, ...)
+├── components/     # React components
+│   ├── common/     # Reusable UI (Button, Card, Input, Modal, ...)
+│   ├── Layout/     # Header, Footer, Navigation, Layout
+│   ├── Profile/    # ProfileSelector, ProfileCreator
+│   ├── JobOffer/   # JobOfferLoader, UrlFetcher
+│   ├── Keywords/   # KeywordDisplay, KeywordList
+│   ├── Skills/     # SkillMatcher, SkillCard, SkillGrid, SkillAdder
+│   └── Resume/     # ResumePreview, ResumeActions
+├── pages/          # 4-step workflow pages
+├── test/           # MSW handlers, setup, integration tests
+├── App.tsx         # Main app with routing
+├── main.tsx        # Entry point
+└── index.css       # Tailwind directives + global styles
 ```
 
-### Build Frontend
+## Workflow
 
-```bash
-# Compile TypeScript to JavaScript
-npx tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --skipLibCheck
-```
+1. **Load Job Offer** — paste text, upload file, or fetch from URL
+2. **Extracted Keywords** — view/edit keywords extracted from the offer
+3. **Skill Matching** — match keywords against profile skills
+4. **Resume Generation** — generate and download a tailored CV
 
-Or use the Makefile target:
+## API Endpoints
 
-```bash
-cd ..
-make web-build
-```
+All proxied to the Go backend at `/api` during development:
 
-### Watch Mode
+- `GET /api/profiles` — list profiles
+- `POST /api/profiles` — create profile
+- `GET /api/profiles/:id/skills` — list profile skills
+- `POST /api/profiles/:id/skills` — add skill
+- `POST /api/extract-keywords` — extract keywords from text
+- `POST /api/match` — match profile to keywords
+- `POST /api/resume/generate` — generate resume
+- `GET /api/skills` — list all skills
+- `GET /api/fetch-url?url=...` — fetch job offer from URL
+- `GET /api/health` — health check
 
-For development, you can run TypeScript in watch mode:
+## Production
 
-```bash
-cd web
-npx tsc static/app.ts --outDir static --target es2015 --module es2015 --moduleResolution node --esModuleInterop --skipLibCheck --watch
-```
-
-## Features
-
-The frontend provides a 4-step workflow:
-
-1. **Load Job Offer**: Load a job offer from URL, upload a text file, or paste text directly
-2. **Extracted Keywords**: View keywords extracted from the job offer
-3. **Skill Matching**: Match extracted keywords against skills in the database and profile
-4. **Resume Generation**: Generate and download a customized resume
-
-## API Endpoints Used
-
-- `GET /api/profiles` - List all profiles
-- `GET /api/profiles/{id}/skills` - Get profile skills
-- `POST /api/profiles/{id}/skills` - Add skill to profile
-- `POST /api/extract-keywords` - Extract keywords from text
-- `POST /api/match` - Match profile against keywords
-- `POST /api/resume/generate` - Generate resume
-- `GET /api/skills` - Get all skills from database
-- `GET /api/health` - Health check
+The production build (`npm run build`) outputs to `dist/`. The Go backend serves
+these static files and handles SPA routing (all non-API routes serve `index.html`).
+In Docker, the multi-stage Dockerfile builds the frontend and copies `dist/` into the
+final image at `/app/web/dist`.

@@ -1,56 +1,89 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Step4_Resume } from './Step4_Resume';
+import { useAppStore } from '../stores/useAppStore';
+
+// Hoisted shared mock for navigation
+const mocks = vi.hoisted(() => ({
+  navigate: vi.fn(),
+}));
 
 // Mock child components
-jest.mock('../components/Layout', () => ({
+vi.mock('../components/Layout', () => ({
   Layout: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="layout">{children}</div>
   ),
 }));
 
-jest.mock('../components/Profile', () => ({
+vi.mock('../components/Profile', () => ({
   ProfileSelector: () => <div data-testid="profile-selector" />,
 }));
 
-jest.mock('../components/Resume', () => ({
+vi.mock('../components/Resume', () => ({
   ResumePreview: () => <div data-testid="resume-preview" />,
-  ResumeActions: ({ onDownload, onCopy, onShare }: { onDownload?: () => void; onCopy?: () => void; onShare?: () => void }) => (
+  ResumeActions: ({
+    onDownload,
+    onCopy,
+    onShare,
+  }: {
+    onDownload?: () => void;
+    onCopy?: () => void;
+    onShare?: () => void;
+  }) => (
     <div data-testid="resume-actions">
-      <button onClick={onDownload} data-testid="download-button">Download</button>
-      <button onClick={onCopy} data-testid="copy-button">Copy</button>
-      <button onClick={onShare} data-testid="share-button">Share</button>
+      <button onClick={onDownload} data-testid="download-button">
+        Download
+      </button>
+      <button onClick={onCopy} data-testid="copy-button">
+        Copy
+      </button>
+      <button onClick={onShare} data-testid="share-button">
+        Share
+      </button>
     </div>
   ),
 }));
 
-jest.mock('../components/common', () => ({
-  Button: ({ children, onClick, disabled, variant }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; variant?: string }) => (
+vi.mock('../components/common', () => ({
+  Button: ({
+    children,
+    onClick,
+    disabled,
+    variant,
+  }: {
+    children: React.ReactNode;
+    onClick?: () => void;
+    disabled?: boolean;
+    variant?: string;
+  }) => (
     <button onClick={onClick} disabled={disabled} data-testid="button" data-variant={variant}>
       {children}
     </button>
   ),
-  Card: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="card">{children}</div>
-  ),
+  Card: ({ children }: { children: React.ReactNode }) => <div data-testid="card">{children}</div>,
 }));
 
-// Mock hooks
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
-  useNavigate: () => mockNavigate,
-}));
+// Mock navigation
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+  return {
+    ...actual,
+    useNavigate: () => mocks.navigate,
+  };
+});
 
 describe('Step4_Resume', () => {
   beforeEach(() => {
-    jest.spyOn(console, 'log').mockImplementation(() => {});
-    jest.clearAllMocks();
+    // Reset the nested store between tests
+    useAppStore.getState().resetAll();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('renders without crashing', () => {
@@ -101,8 +134,8 @@ describe('Step4_Resume', () => {
     );
     const backButton = screen.getByRole('button', { name: 'Back' });
     fireEvent.click(backButton);
-    
-    expect(mockNavigate).toHaveBeenCalledWith('/step3');
+
+    expect(mocks.navigate).toHaveBeenCalledWith('/step3');
   });
 
   it('renders Actions section with heading', () => {
@@ -126,7 +159,7 @@ describe('Step4_Resume', () => {
   });
 
   it('logs to console when Download is clicked', () => {
-    const consoleSpy = jest.spyOn(console, 'log');
+    const consoleSpy = vi.spyOn(console, 'log');
     render(
       <MemoryRouter>
         <Step4_Resume />
@@ -137,7 +170,7 @@ describe('Step4_Resume', () => {
   });
 
   it('logs to console when Copy is clicked', () => {
-    const consoleSpy = jest.spyOn(console, 'log');
+    const consoleSpy = vi.spyOn(console, 'log');
     render(
       <MemoryRouter>
         <Step4_Resume />
@@ -148,7 +181,7 @@ describe('Step4_Resume', () => {
   });
 
   it('logs to console when Share is clicked', () => {
-    const consoleSpy = jest.spyOn(console, 'log');
+    const consoleSpy = vi.spyOn(console, 'log');
     render(
       <MemoryRouter>
         <Step4_Resume />
@@ -214,8 +247,10 @@ describe('Step4_Resume', () => {
         <Step4_Resume />
       </MemoryRouter>
     );
-    const actionsCard = screen.getByTestId('card');
-    expect(actionsCard).toContainElement(screen.getByTestId('resume-actions'));
+    // Step4 renders two Cards (profile + actions); find the one holding ResumeActions
+    const cards = screen.getAllByTestId('card');
+    const actionsCard = cards.find((card) => card.contains(screen.getByTestId('resume-actions')));
+    expect(actionsCard).toBeDefined();
     expect(screen.getByText('Actions')).toHaveClass('text-lg', 'font-semibold', 'text-slate-900');
   });
 });

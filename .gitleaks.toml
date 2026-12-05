@@ -1,0 +1,31 @@
+[extend]
+useDefault = true
+
+# Custom title for the configuration
+[title]
+  description = "Custom Gitleaks Configuration for CV Builder"
+
+# Paths to ignore
+[paths]
+  ignore = [
+    "test/.*",
+    "examples/.*",
+    "fixtures/.*",
+    "mocks/.*",
+    ".git/.*",
+    "node_modules/.*",
+    "vendor/.*"
+  ]
+
+# Custom regex patterns to add
+[[rules]]
+  id = "custom-db-url"
+  description = "Database URL patterns"
+  regex = '''(?i)(postgres|postgresql|mysql|mongodb|redis|amqp)://[^\s"']+'''
+  tags = ["database", "url"]
+  
+[[rules]]
+  id = "custom-api-key"
+  description = "Generic API Key patterns"
+  regex = '''(?i)(api[_-]?key|apikey|api[_-]?secret)[=:"\s]+[\w\-]{20,}'''
+  tags = ["api", "key"]

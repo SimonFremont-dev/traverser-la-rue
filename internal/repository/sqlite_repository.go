@@ -2,6 +2,7 @@ package repository
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,13 +11,15 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
-// SQLiteRepository handles SQLite database operations for personal data
+// SQLiteRepository handles SQLite database operations for personal data.
+var errProfileNotFound = errors.New("profile not found")
+
 type SQLiteRepository struct {
 	db     *sql.DB
 	dbPath string
 }
 
-// NewSQLiteRepository creates a new SQLite repository
+// NewSQLiteRepository creates a new SQLite repository.
 func NewSQLiteRepository(dbPath string) (*SQLiteRepository, error) {
 	// Create directory if it doesn't exist
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
@@ -48,7 +51,7 @@ func NewSQLiteRepository(dbPath string) (*SQLiteRepository, error) {
 	return repo, nil
 }
 
-// InitSchema initializes the SQLite database schema
+// InitSchema initializes the SQLite database schema.
 func (r *SQLiteRepository) InitSchema() error {
 	schema := `
 	-- Profile table
@@ -176,22 +179,23 @@ func (r *SQLiteRepository) InitSchema() error {
 	return nil
 }
 
-// Close closes the database connection
+// Close closes the database connection.
 func (r *SQLiteRepository) Close() error {
 	if r.db != nil {
 		return r.db.Close()
 	}
+
 	return nil
 }
 
-// GetDBPath returns the database path
+// GetDBPath returns the database path.
 func (r *SQLiteRepository) GetDBPath() string {
 	return r.dbPath
 }
 
 // --- Profile operations ---
 
-// CreateProfile creates a new profile
+// CreateProfile creates a new profile.
 func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 	tx, err := r.db.Begin()
 	if err != nil {
@@ -212,6 +216,7 @@ func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 	if err != nil {
 		return fmt.Errorf("failed to get profile ID: %w", err)
 	}
+
 	profile.ID = int(profileID)
 
 	// Insert skills
@@ -261,7 +266,7 @@ func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 	return tx.Commit()
 }
 
-// GetProfile retrieves a profile by ID
+// GetProfile retrieves a profile by ID.
 func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 	profile := &models.Profile{}
 
@@ -270,9 +275,10 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 		"SELECT id, name, email FROM profiles WHERE id = ?", id,
 	).Scan(&profile.ID, &profile.Name, &profile.Email)
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("profile not found")
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errProfileNotFound
 		}
+
 		return nil, fmt.Errorf("failed to get profile: %w", err)
 	}
 
@@ -287,13 +293,20 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 
 	for rows.Next() {
 		skill := models.ProfileSkill{}
+
 		var lastVerified sql.NullString
-		if err := rows.Scan(&skill.ID, &skill.SkillID, &skill.SkillName, &skill.SourceID, &skill.TypeID, &skill.Proficiency, &skill.YearsExperience, &lastVerified, &skill.Notes); err != nil {
+
+		err := rows.Scan(
+			&skill.ID, &skill.SkillID, &skill.SkillName, &skill.SourceID, &skill.TypeID,
+			&skill.Proficiency, &skill.YearsExperience, &lastVerified, &skill.Notes)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan skill: %w", err)
 		}
+
 		if lastVerified.Valid {
 			skill.LastVerified = lastVerified.String
 		}
+
 		profile.Skills = append(profile.Skills, skill)
 	}
 
@@ -308,9 +321,12 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 
 	for rows.Next() {
 		exp := models.ProfileExperience{}
-		if err := rows.Scan(&exp.ID, &exp.Company, &exp.Position, &exp.StartDate, &exp.EndDate, &exp.Current, &exp.Description); err != nil {
+
+		err := rows.Scan(&exp.ID, &exp.Company, &exp.Position, &exp.StartDate, &exp.EndDate, &exp.Current, &exp.Description)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan experience: %w", err)
 		}
+
 		profile.Experience = append(profile.Experience, exp)
 	}
 
@@ -325,9 +341,12 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 
 	for rows.Next() {
 		edu := models.ProfileEducation{}
-		if err := rows.Scan(&edu.ID, &edu.Institution, &edu.Degree, &edu.FieldOfStudy, &edu.StartDate, &edu.EndDate, &edu.GPA); err != nil {
+
+		err := rows.Scan(&edu.ID, &edu.Institution, &edu.Degree, &edu.FieldOfStudy, &edu.StartDate, &edu.EndDate, &edu.GPA)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan education: %w", err)
 		}
+
 		profile.Education = append(profile.Education, edu)
 	}
 
@@ -342,16 +361,20 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 
 	for rows.Next() {
 		skill := models.CustomSkill{}
-		if err := rows.Scan(&skill.ID, &skill.Name, &skill.Category, &skill.Proficiency, &skill.YearsExperience, &skill.CreatedAt); err != nil {
+
+		err := rows.Scan(
+			&skill.ID, &skill.Name, &skill.Category, &skill.Proficiency, &skill.YearsExperience, &skill.CreatedAt)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan custom skill: %w", err)
 		}
+
 		profile.CustomSkills = append(profile.CustomSkills, skill)
 	}
 
 	return profile, nil
 }
 
-// UpdateProfile updates a profile
+// UpdateProfile updates a profile.
 func (r *SQLiteRepository) UpdateProfile(profile *models.Profile) error {
 	tx, err := r.db.Begin()
 	if err != nil {
@@ -435,7 +458,7 @@ func (r *SQLiteRepository) UpdateProfile(profile *models.Profile) error {
 	return tx.Commit()
 }
 
-// AddSkill adds a skill to a profile
+// AddSkill adds a skill to a profile.
 func (r *SQLiteRepository) AddSkill(profileID int, skill *models.ProfileSkill) error {
 	_, err := r.db.Exec(
 		"INSERT INTO profile_skills (profile_id, skill_id, skill_name, skill_source_id, skill_type_id, proficiency, years_experience, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -444,10 +467,11 @@ func (r *SQLiteRepository) AddSkill(profileID int, skill *models.ProfileSkill) e
 	if err != nil {
 		return fmt.Errorf("failed to add skill: %w", err)
 	}
+
 	return nil
 }
 
-// GetProfileSkills returns all skills for a profile
+// GetProfileSkills returns all skills for a profile.
 func (r *SQLiteRepository) GetProfileSkills(profileID int) ([]models.ProfileSkill, error) {
 	var skills []models.ProfileSkill
 
@@ -461,22 +485,30 @@ func (r *SQLiteRepository) GetProfileSkills(profileID int) ([]models.ProfileSkil
 
 	for rows.Next() {
 		skill := models.ProfileSkill{}
+
 		var lastVerified sql.NullString
-		if err := rows.Scan(&skill.ID, &skill.SkillID, &skill.SkillName, &skill.SourceID, &skill.TypeID, &skill.Proficiency, &skill.YearsExperience, &lastVerified, &skill.Notes); err != nil {
+
+		err := rows.Scan(
+			&skill.ID, &skill.SkillID, &skill.SkillName, &skill.SourceID, &skill.TypeID,
+			&skill.Proficiency, &skill.YearsExperience, &lastVerified, &skill.Notes)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan skill: %w", err)
 		}
+
 		if lastVerified.Valid {
 			skill.LastVerified = lastVerified.String
 		}
+
 		skills = append(skills, skill)
 	}
 
 	return skills, nil
 }
 
-// CheckSkillExists checks if a profile has a specific skill by skill_id
+// CheckSkillExists checks if a profile has a specific skill by skill_id.
 func (r *SQLiteRepository) CheckSkillExists(profileID int, skillID int) (bool, error) {
 	var exists int
+
 	err := r.db.QueryRow(
 		"SELECT COUNT(*) FROM profile_skills WHERE profile_id = ? AND skill_id = ?",
 		profileID, skillID,
@@ -484,10 +516,11 @@ func (r *SQLiteRepository) CheckSkillExists(profileID int, skillID int) (bool, e
 	if err != nil {
 		return false, fmt.Errorf("failed to check skill: %w", err)
 	}
+
 	return exists > 0, nil
 }
 
-// SaveJobOffer saves a job offer
+// SaveJobOffer saves a job offer.
 func (r *SQLiteRepository) SaveJobOffer(offer *models.JobOffer) error {
 	tx, err := r.db.Begin()
 	if err != nil {
@@ -508,12 +541,13 @@ func (r *SQLiteRepository) SaveJobOffer(offer *models.JobOffer) error {
 	if err != nil {
 		return fmt.Errorf("failed to get job offer ID: %w", err)
 	}
+
 	offer.ID = int(offerID)
 
 	return tx.Commit()
 }
 
-// SaveKeywords saves extracted keywords for a job offer
+// SaveKeywords saves extracted keywords for a job offer.
 func (r *SQLiteRepository) SaveKeywords(jobOfferID int, keywords []string) error {
 	tx, err := r.db.Begin()
 	if err != nil {
@@ -541,7 +575,7 @@ func (r *SQLiteRepository) SaveKeywords(jobOfferID int, keywords []string) error
 	return tx.Commit()
 }
 
-// GetKeywords returns keywords for a job offer
+// GetKeywords returns keywords for a job offer.
 func (r *SQLiteRepository) GetKeywords(jobOfferID int) ([]string, error) {
 	var keywords []string
 
@@ -555,16 +589,19 @@ func (r *SQLiteRepository) GetKeywords(jobOfferID int) ([]string, error) {
 
 	for rows.Next() {
 		var keyword string
-		if err := rows.Scan(&keyword); err != nil {
+
+		err := rows.Scan(&keyword)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan keyword: %w", err)
 		}
+
 		keywords = append(keywords, keyword)
 	}
 
 	return keywords, nil
 }
 
-// SaveResume saves a generated resume
+// SaveResume saves a generated resume.
 func (r *SQLiteRepository) SaveResume(resume *models.Resume) error {
 	_, err := r.db.Exec(
 		"INSERT INTO resumes (profile_id, job_offer_id, content, format) VALUES (?, ?, ?, ?)",
@@ -573,10 +610,11 @@ func (r *SQLiteRepository) SaveResume(resume *models.Resume) error {
 	if err != nil {
 		return fmt.Errorf("failed to save resume: %w", err)
 	}
+
 	return nil
 }
 
-// GetAllProfiles returns all profiles
+// GetAllProfiles returns all profiles.
 func (r *SQLiteRepository) GetAllProfiles() ([]*models.Profile, error) {
 	rows, err := r.db.Query("SELECT id, name, email FROM profiles")
 	if err != nil {
@@ -585,20 +623,25 @@ func (r *SQLiteRepository) GetAllProfiles() ([]*models.Profile, error) {
 	defer rows.Close()
 
 	var profiles []*models.Profile
+
 	for rows.Next() {
 		profile := &models.Profile{}
-		if err := rows.Scan(&profile.ID, &profile.Name, &profile.Email); err != nil {
+
+		err := rows.Scan(&profile.ID, &profile.Name, &profile.Email)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan profile: %w", err)
 		}
+
 		profiles = append(profiles, profile)
 	}
 
 	return profiles, nil
 }
 
-// CheckCustomSkillExists checks if a custom skill exists for a profile
+// CheckCustomSkillExists checks if a custom skill exists for a profile.
 func (r *SQLiteRepository) CheckCustomSkillExists(profileID int, skillName string) (bool, error) {
 	var exists int
+
 	err := r.db.QueryRow(
 		"SELECT COUNT(*) FROM custom_skills WHERE profile_id = ? AND LOWER(name) = LOWER(?)",
 		profileID, skillName,
@@ -606,10 +649,11 @@ func (r *SQLiteRepository) CheckCustomSkillExists(profileID int, skillName strin
 	if err != nil {
 		return false, fmt.Errorf("failed to check custom skill: %w", err)
 	}
+
 	return exists > 0, nil
 }
 
-// AddCustomSkill adds a custom skill to a profile
+// AddCustomSkill adds a custom skill to a profile.
 func (r *SQLiteRepository) AddCustomSkill(profileID int, skill *models.CustomSkill) error {
 	_, err := r.db.Exec(
 		"INSERT INTO custom_skills (profile_id, name, category, proficiency, years_experience) VALUES (?, ?, ?, ?, ?)",
@@ -618,10 +662,11 @@ func (r *SQLiteRepository) AddCustomSkill(profileID int, skill *models.CustomSki
 	if err != nil {
 		return fmt.Errorf("failed to add custom skill: %w", err)
 	}
+
 	return nil
 }
 
-// GetProfileCustomSkills returns all custom skills for a profile
+// GetProfileCustomSkills returns all custom skills for a profile.
 func (r *SQLiteRepository) GetProfileCustomSkills(profileID int) ([]models.CustomSkill, error) {
 	var skills []models.CustomSkill
 
@@ -635,9 +680,13 @@ func (r *SQLiteRepository) GetProfileCustomSkills(profileID int) ([]models.Custo
 
 	for rows.Next() {
 		skill := models.CustomSkill{}
-		if err := rows.Scan(&skill.ID, &skill.Name, &skill.Category, &skill.Proficiency, &skill.YearsExperience, &skill.CreatedAt); err != nil {
+
+		err := rows.Scan(
+			&skill.ID, &skill.Name, &skill.Category, &skill.Proficiency, &skill.YearsExperience, &skill.CreatedAt)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan custom skill: %w", err)
 		}
+
 		skills = append(skills, skill)
 	}
 

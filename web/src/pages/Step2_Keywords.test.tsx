@@ -1,64 +1,87 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Step2_Keywords } from './Step2_Keywords';
+import { useAppStore } from '../stores/useAppStore';
+
+// Hoisted shared mocks (vi.mock factories are hoisted, so they can only
+// reference variables created with vi.hoisted)
+const mocks = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  extractKeywordsFromJobOffer: vi.fn(),
+  hasJobOffer: true,
+}));
 
 // Mock child components
-jest.mock('../components/Layout', () => ({
+vi.mock('../components/Layout', () => ({
   Layout: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="layout">{children}</div>
   ),
 }));
 
-jest.mock('../components/Profile', () => ({
+vi.mock('../components/Profile', () => ({
   ProfileSelector: () => <div data-testid="profile-selector" />,
 }));
 
-jest.mock('../components/JobOffer', () => ({
+vi.mock('../components/JobOffer', () => ({
   JobOfferLoader: () => <div data-testid="job-offer-loader" />,
 }));
 
-jest.mock('../components/Keywords', () => ({
+vi.mock('../components/Keywords', () => ({
   KeywordDisplay: () => <div data-testid="keyword-display" />,
   KeywordList: () => <div data-testid="keyword-list" />,
 }));
 
-jest.mock('../components/common', () => ({
-  Button: ({ children, onClick, disabled, variant }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; variant?: string }) => (
+vi.mock('../components/common', () => ({
+  Button: ({
+    children,
+    onClick,
+    disabled,
+    variant,
+  }: {
+    children: React.ReactNode;
+    onClick?: () => void;
+    disabled?: boolean;
+    variant?: string;
+  }) => (
     <button onClick={onClick} disabled={disabled} data-testid="button" data-variant={variant}>
       {children}
     </button>
   ),
-  Card: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="card">{children}</div>
-  ),
+  Card: ({ children }: { children: React.ReactNode }) => <div data-testid="card">{children}</div>,
 }));
 
-// Mock hooks
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
-  useNavigate: () => mockNavigate,
-}));
+// Mock navigation
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+  return {
+    ...actual,
+    useNavigate: () => mocks.navigate,
+  };
+});
 
-const mockExtractKeywordsFromJobOffer = jest.fn();
-const mockHasJobOffer = true;
-jest.mock('../hooks/useJobOffer', () => ({
+// Mock the hooks barrel the page imports from ('../hooks').
+// The page consumes `hasJobOffer` as a boolean value.
+vi.mock('../hooks', () => ({
   useJobOffer: () => ({
-    extractKeywordsFromJobOffer: mockExtractKeywordsFromJobOffer,
-    hasJobOffer: mockHasJobOffer,
+    extractKeywordsFromJobOffer: mocks.extractKeywordsFromJobOffer,
+    hasJobOffer: mocks.hasJobOffer,
   }),
 }));
 
 describe('Step2_Keywords', () => {
   beforeEach(() => {
-    jest.spyOn(console, 'log').mockImplementation(() => {});
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-    jest.clearAllMocks();
+    // Reset the nested store between tests
+    useAppStore.getState().resetAll();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.clearAllMocks();
+    mocks.hasJobOffer = true;
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('renders without crashing', () => {
@@ -77,7 +100,9 @@ describe('Step2_Keywords', () => {
       </MemoryRouter>
     );
     expect(screen.getByRole('heading', { name: 'Step 2: Extracted Keywords' })).toBeInTheDocument();
-    expect(screen.getByText('Review the keywords extracted from your job offer.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Review the keywords extracted from your job offer.')
+    ).toBeInTheDocument();
   });
 
   it('renders all child components', () => {
@@ -111,7 +136,7 @@ describe('Step2_Keywords', () => {
     );
     const backButton = screen.getByRole('button', { name: 'Back' });
     const nextButton = screen.getByRole('button', { name: /Next.*Skill Matching/ });
-    
+
     expect(backButton).toBeInTheDocument();
     expect(backButton).toHaveAttribute('data-variant', 'outline');
     expect(nextButton).toBeInTheDocument();
@@ -126,8 +151,8 @@ describe('Step2_Keywords', () => {
     );
     const extractButton = screen.getByRole('button', { name: 'Extract Keywords' });
     fireEvent.click(extractButton);
-    
-    expect(mockExtractKeywordsFromJobOffer).toHaveBeenCalledTimes(1);
+
+    expect(mocks.extractKeywordsFromJobOffer).toHaveBeenCalledTimes(1);
   });
 
   it('navigates to step1 when Back button is clicked', () => {
@@ -138,8 +163,8 @@ describe('Step2_Keywords', () => {
     );
     const backButton = screen.getByRole('button', { name: 'Back' });
     fireEvent.click(backButton);
-    
-    expect(mockNavigate).toHaveBeenCalledWith('/step1');
+
+    expect(mocks.navigate).toHaveBeenCalledWith('/step1');
   });
 
   it('navigates to step3 when Next button is clicked', () => {
@@ -150,12 +175,12 @@ describe('Step2_Keywords', () => {
     );
     const nextButton = screen.getByRole('button', { name: /Next.*Skill Matching/ });
     fireEvent.click(nextButton);
-    
-    expect(mockNavigate).toHaveBeenCalledWith('/step3');
+
+    expect(mocks.navigate).toHaveBeenCalledWith('/step3');
   });
 
   it('disables Extract button when no job offer is loaded', () => {
-    mockHasJobOffer = false;
+    mocks.hasJobOffer = false;
     render(
       <MemoryRouter>
         <Step2_Keywords />
@@ -165,19 +190,20 @@ describe('Step2_Keywords', () => {
     expect(extractButton).toBeDisabled();
   });
 
-  it('shows alert when trying to extract without job offer', () => {
-    const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
-    mockHasJobOffer = false;
+  it('does not extract when Extract button is clicked while disabled (no job offer)', () => {
+    // The page disables the Extract button when there is no job offer,
+    // so a click on the disabled button must not trigger extraction.
+    mocks.hasJobOffer = false;
     render(
       <MemoryRouter>
         <Step2_Keywords />
       </MemoryRouter>
     );
     const extractButton = screen.getByRole('button', { name: 'Extract Keywords' });
+    expect(extractButton).toBeDisabled();
     fireEvent.click(extractButton);
-    
-    expect(alertSpy).toHaveBeenCalledWith('Please load a job offer first');
-    alertSpy.mockRestore();
+
+    expect(mocks.extractKeywordsFromJobOffer).not.toHaveBeenCalled();
   });
 
   it('has proper container styling', () => {

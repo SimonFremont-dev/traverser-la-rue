@@ -2,23 +2,27 @@ package repository
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/SimonFremont-dev/traverser-la-rue/internal/models"
 )
 
-// SkillSQLRepository handles skill dictionary operations in SQL database
+// SkillSQLRepository handles skill dictionary operations in SQL database.
+var errSkillNotFound = errors.New("skill not found")
+
 type SkillSQLRepository struct {
 	db *sql.DB
 }
 
-// NewSkillSQLRepository creates a new skill SQL repository
+// NewSkillSQLRepository creates a new skill SQL repository.
 func NewSkillSQLRepository(db *sql.DB) *SkillSQLRepository {
 	return &SkillSQLRepository{db: db}
 }
 
-// GetAllSources returns all skill sources
+// GetAllSources returns all skill sources.
 func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 	var sources []*models.Source
 
@@ -33,20 +37,24 @@ func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 
 	for rows.Next() {
 		s := &models.Source{}
-		if err := rows.Scan(
+
+		err := rows.Scan(
 			&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
-		); err != nil {
+		)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan source: %w", err)
 		}
+
 		sources = append(sources, s)
 	}
 
 	return sources, nil
 }
 
-// GetSourceByName returns a source by name
+// GetSourceByName returns a source by name.
 func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error) {
 	s := &models.Source{}
+
 	err := r.db.QueryRow(
 		`SELECT id, name, description, is_official, created_at, updated_at
 		 FROM source WHERE LOWER(name) = LOWER($1)`,
@@ -55,15 +63,17 @@ func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error
 		&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("source not found: %s", name)
 		}
+
 		return nil, fmt.Errorf("failed to get source: %w", err)
 	}
+
 	return s, nil
 }
 
-// GetOfficialSources returns all official sources
+// GetOfficialSources returns all official sources.
 func (r *SkillSQLRepository) GetOfficialSources() ([]*models.Source, error) {
 	var sources []*models.Source
 
@@ -78,18 +88,21 @@ func (r *SkillSQLRepository) GetOfficialSources() ([]*models.Source, error) {
 
 	for rows.Next() {
 		s := &models.Source{}
-		if err := rows.Scan(
+
+		err := rows.Scan(
 			&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
-		); err != nil {
+		)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan source: %w", err)
 		}
+
 		sources = append(sources, s)
 	}
 
 	return sources, nil
 }
 
-// GetAllTypes returns all skill types
+// GetAllTypes returns all skill types.
 func (r *SkillSQLRepository) GetAllTypes() ([]*models.Type, error) {
 	var types []*models.Type
 
@@ -104,20 +117,24 @@ func (r *SkillSQLRepository) GetAllTypes() ([]*models.Type, error) {
 
 	for rows.Next() {
 		t := &models.Type{}
-		if err := rows.Scan(
+
+		err := rows.Scan(
 			&t.ID, &t.Name, &t.Description, &t.CreatedAt,
-		); err != nil {
+		)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan type: %w", err)
 		}
+
 		types = append(types, t)
 	}
 
 	return types, nil
 }
 
-// GetTypeByName returns a type by name
+// GetTypeByName returns a type by name.
 func (r *SkillSQLRepository) GetTypeByName(name string) (*models.Type, error) {
 	t := &models.Type{}
+
 	err := r.db.QueryRow(
 		`SELECT id, name, description, created_at
 		 FROM type WHERE LOWER(name) = LOWER($1)`,
@@ -126,17 +143,20 @@ func (r *SkillSQLRepository) GetTypeByName(name string) (*models.Type, error) {
 		&t.ID, &t.Name, &t.Description, &t.CreatedAt,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("type not found: %s", name)
 		}
+
 		return nil, fmt.Errorf("failed to get type: %w", err)
 	}
+
 	return t, nil
 }
 
-// GetSkillByID returns a skill by ID
+// GetSkillByID returns a skill by ID.
 func (r *SkillSQLRepository) GetSkillByID(id int) (*models.Skill, error) {
 	s := &models.Skill{}
+
 	err := r.db.QueryRow(
 		`SELECT id, source_id, type_id, name, external_id, description, created_at, updated_at
 		 FROM skill WHERE id = $1`,
@@ -145,17 +165,20 @@ func (r *SkillSQLRepository) GetSkillByID(id int) (*models.Skill, error) {
 		&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description, &s.CreatedAt, &s.UpdatedAt,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("skill not found")
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errSkillNotFound
 		}
+
 		return nil, fmt.Errorf("failed to get skill: %w", err)
 	}
+
 	return s, nil
 }
 
-// GetSkillByNameAndSource returns a skill by name and source
+// GetSkillByNameAndSource returns a skill by name and source.
 func (r *SkillSQLRepository) GetSkillByNameAndSource(name string, sourceName string) (*models.Skill, error) {
 	s := &models.Skill{}
+
 	err := r.db.QueryRow(
 		`SELECT s.id, s.source_id, s.type_id, s.name, s.external_id, s.description, s.created_at, s.updated_at
 		 FROM skill s
@@ -166,15 +189,17 @@ func (r *SkillSQLRepository) GetSkillByNameAndSource(name string, sourceName str
 		&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description, &s.CreatedAt, &s.UpdatedAt,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("skill not found: %s from %s", name, sourceName)
 		}
+
 		return nil, fmt.Errorf("failed to get skill: %w", err)
 	}
+
 	return s, nil
 }
 
-// SearchSkills searches for skills by name
+// SearchSkills searches for skills by name.
 func (r *SkillSQLRepository) SearchSkills(filter *models.SkillFilter) ([]*models.SkillWithDetails, error) {
 	var skills []*models.SkillWithDetails
 
@@ -188,8 +213,11 @@ func (r *SkillSQLRepository) SearchSkills(filter *models.SkillFilter) ([]*models
 		JOIN type t ON s.type_id = t.id
 	`
 
-	var conditions []string
-	var args []interface{}
+	var (
+		conditions []string
+		args       []any
+	)
+
 	argNum := 1
 
 	// Add source filter
@@ -228,6 +256,7 @@ func (r *SkillSQLRepository) SearchSkills(filter *models.SkillFilter) ([]*models
 	query += " ORDER BY s.name"
 	if filter.Limit > 0 {
 		query += fmt.Sprintf(" LIMIT $%d", argNum)
+
 		args = append(args, filter.Limit)
 	}
 
@@ -240,34 +269,38 @@ func (r *SkillSQLRepository) SearchSkills(filter *models.SkillFilter) ([]*models
 
 	for rows.Next() {
 		s := &models.SkillWithDetails{}
-		if err := rows.Scan(
+
+		err := rows.Scan(
 			&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description,
 			&s.CreatedAt, &s.UpdatedAt,
 			&s.Source.Name, &s.Source.Description, &s.Source.IsOfficial,
 			&s.Type.Name, &s.Type.Description,
-		); err != nil {
+		)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan skill: %w", err)
 		}
+
 		skills = append(skills, s)
 	}
 
 	return skills, nil
 }
 
-// GetAllSkills returns all skills
+// GetAllSkills returns all skills.
 func (r *SkillSQLRepository) GetAllSkills() ([]*models.SkillWithDetails, error) {
 	return r.SearchSkills(&models.SkillFilter{})
 }
 
-// GetOfficialSkills returns all skills from official sources
+// GetOfficialSkills returns all skills from official sources.
 func (r *SkillSQLRepository) GetOfficialSkills() ([]*models.SkillWithDetails, error) {
 	official := true
+
 	return r.SearchSkills(&models.SkillFilter{
 		IsOfficial: &official,
 	})
 }
 
-// CreateSkill creates a new skill
+// CreateSkill creates a new skill.
 func (r *SkillSQLRepository) CreateSkill(skill *models.Skill) error {
 	_, err := r.db.Exec(
 		`INSERT INTO skill (source_id, type_id, name, external_id, description)
@@ -277,10 +310,11 @@ func (r *SkillSQLRepository) CreateSkill(skill *models.Skill) error {
 	if err != nil {
 		return fmt.Errorf("failed to create skill: %w", err)
 	}
+
 	return nil
 }
 
-// CreateSource creates a new source
+// CreateSource creates a new source.
 func (r *SkillSQLRepository) CreateSource(source *models.Source) error {
 	_, err := r.db.Exec(
 		`INSERT INTO source (name, description, is_official)
@@ -290,10 +324,11 @@ func (r *SkillSQLRepository) CreateSource(source *models.Source) error {
 	if err != nil {
 		return fmt.Errorf("failed to create source: %w", err)
 	}
+
 	return nil
 }
 
-// CreateType creates a new type
+// CreateType creates a new type.
 func (r *SkillSQLRepository) CreateType(typ *models.Type) error {
 	_, err := r.db.Exec(
 		`INSERT INTO type (name, description)
@@ -303,10 +338,11 @@ func (r *SkillSQLRepository) CreateType(typ *models.Type) error {
 	if err != nil {
 		return fmt.Errorf("failed to create type: %w", err)
 	}
+
 	return nil
 }
 
-// BulkInsertSkills inserts multiple skills efficiently
+// BulkInsertSkills inserts multiple skills efficiently.
 func (r *SkillSQLRepository) BulkInsertSkills(skills []*models.Skill) error {
 	tx, err := r.db.Begin()
 	if err != nil {
@@ -329,7 +365,7 @@ func (r *SkillSQLRepository) BulkInsertSkills(skills []*models.Skill) error {
 	return tx.Commit()
 }
 
-// FindSkillByKeyword finds skills matching a keyword
+// FindSkillByKeyword finds skills matching a keyword.
 func (r *SkillSQLRepository) FindSkillByKeyword(keyword string) ([]*models.StandardizedSkill, error) {
 	var results []*models.StandardizedSkill
 
@@ -353,14 +389,18 @@ func (r *SkillSQLRepository) FindSkillByKeyword(keyword string) ([]*models.Stand
 
 	for rows.Next() {
 		s := &models.Skill{}
-		var sourceName string
-		var isOfficial bool
-		var typeName string
 
-		if err := rows.Scan(
+		var (
+			sourceName string
+			isOfficial bool
+			typeName   string
+		)
+
+		err := rows.Scan(
 			&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description,
 			&sourceName, &isOfficial, &typeName,
-		); err != nil {
+		)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan skill: %w", err)
 		}
 
@@ -397,14 +437,18 @@ func (r *SkillSQLRepository) FindSkillByKeyword(keyword string) ([]*models.Stand
 
 		for rows.Next() {
 			s := &models.Skill{}
-			var sourceName string
-			var isOfficial bool
-			var typeName string
 
-			if err := rows.Scan(
+			var (
+				sourceName string
+				isOfficial bool
+				typeName   string
+			)
+
+			err := rows.Scan(
 				&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description,
 				&sourceName, &isOfficial, &typeName,
-			); err != nil {
+			)
+			if err != nil {
 				return nil, fmt.Errorf("failed to scan skill: %w", err)
 			}
 
@@ -431,14 +475,16 @@ func (r *SkillSQLRepository) FindSkillByKeyword(keyword string) ([]*models.Stand
 	return results, nil
 }
 
-// intSliceToString converts a slice of ints to a PostgreSQL array string
+// intSliceToString converts a slice of ints to a PostgreSQL array string.
 func intSliceToString(ints []int) string {
 	if len(ints) == 0 {
 		return ""
 	}
+
 	parts := make([]string, len(ints))
 	for i, v := range ints {
-		parts[i] = fmt.Sprintf("%d", v)
+		parts[i] = strconv.Itoa(v)
 	}
+
 	return strings.Join(parts, ",")
 }

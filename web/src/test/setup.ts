@@ -9,11 +9,11 @@ import { afterEach, beforeAll, afterAll } from 'vitest';
 import { setupMSW, resetMockData } from './msw/handlers';
 
 // Set up MSW
-const worker = setupMSW();
+const server = setupMSW();
 
 // Start MSW before all tests
 beforeAll(() => {
-  worker.start({
+  server.listen({
     onUnhandledRequest: 'error', // Error on unhandled requests
   });
 });
@@ -22,12 +22,12 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   resetMockData();
-  worker.resetHandlers();
+  server.resetHandlers();
 });
 
 // Stop MSW after all tests
 afterAll(() => {
-  worker.stop();
+  server.close();
 });
 
 // Global test utilities
@@ -68,8 +68,8 @@ const originalConsoleWarn = console.warn;
 beforeAll(() => {
   // Suppress console.error and console.warn during tests
   // unless explicitly testing for them
-  console.error = jest.fn();
-  console.warn = jest.fn();
+  console.error = vi.fn();
+  console.warn = vi.fn();
 });
 
 afterAll(() => {
@@ -78,4 +78,4 @@ afterAll(() => {
 });
 
 // Export test utilities
-export { worker, resetMockData, localStorageMock };
+export { server, resetMockData, localStorageMock };

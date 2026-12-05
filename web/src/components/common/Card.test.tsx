@@ -11,36 +11,36 @@ describe('Card Component', () => {
   describe('Basic Card', () => {
     it('should render with children', () => {
       render(<Card>Card content</Card>);
-      
+
       const card = screen.getByText('Card content');
       expect(card).toBeInTheDocument();
     });
 
     it('should render with default variant', () => {
       render(<Card>Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('bg-white');
       expect(card).toHaveClass('shadow-card');
     });
 
     it('should have rounded corners', () => {
       render(<Card>Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('rounded-xl');
     });
 
     it('should accept custom className', () => {
       render(<Card className="custom-class">Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('custom-class');
     });
 
     it('should accept data-testid', () => {
       render(<Card data-testid="test-card">Content</Card>);
-      
+
       const card = screen.getByTestId('test-card');
       expect(card).toBeInTheDocument();
     });
@@ -49,31 +49,31 @@ describe('Card Component', () => {
   describe('Variants', () => {
     it('should render with default variant', () => {
       render(<Card variant="default">Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('bg-white');
       expect(card).toHaveClass('shadow-card');
     });
 
     it('should render with bordered variant', () => {
       render(<Card variant="bordered">Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('border');
       expect(card).toHaveClass('border-slate-200');
     });
 
     it('should render with elevated variant', () => {
       render(<Card variant="elevated">Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('shadow-lg');
     });
 
     it('should default to default variant', () => {
       render(<Card>Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('shadow-card');
     });
   });
@@ -81,36 +81,36 @@ describe('Card Component', () => {
   describe('Padding', () => {
     it('should render with no padding', () => {
       render(<Card padding="none">Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).not.toHaveClass('p-4', 'p-6', 'p-8');
     });
 
     it('should render with sm padding', () => {
       render(<Card padding="sm">Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('p-4');
     });
 
     it('should render with md padding', () => {
       render(<Card padding="md">Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('p-6');
     });
 
     it('should render with lg padding', () => {
       render(<Card padding="lg">Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('p-8');
     });
 
     it('should default to md padding', () => {
       render(<Card>Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('p-6');
     });
   });
@@ -295,7 +295,7 @@ describe('Card Component', () => {
         </Card>
       );
 
-      const card = screen.getByText('Content').parentElement;
+      const card = screen.getByText('Content');
       expect(card).toHaveClass('border');
       expect(card).toHaveClass('border-slate-200');
       expect(card).toHaveClass('p-8');
@@ -303,12 +303,7 @@ describe('Card Component', () => {
 
     it('should combine all props correctly', () => {
       render(
-        <Card 
-          variant="elevated" 
-          padding="sm" 
-          className="extra-class" 
-          data-testid="custom-card"
-        >
+        <Card variant="elevated" padding="sm" className="extra-class" data-testid="custom-card">
           Content
         </Card>
       );
@@ -322,23 +317,24 @@ describe('Card Component', () => {
 
   describe('Edge Cases', () => {
     it('should render with empty children', () => {
-      render(<Card />);
-      
-      const card = screen.getByRole('generic');
+      const { container } = render(<Card />);
+
+      const card = container.firstChild as HTMLElement;
       expect(card).toBeInTheDocument();
+      expect(card).toHaveClass('bg-white');
     });
 
     it('should render with null children', () => {
-      render(<Card>{null}</Card>);
-      
-      const card = screen.getByRole('generic');
+      const { container } = render(<Card>{null}</Card>);
+
+      const card = container.firstChild as HTMLElement;
       expect(card).toBeInTheDocument();
     });
 
     it('should render with undefined children', () => {
-      render(<Card>{undefined}</Card>);
-      
-      const card = screen.getByRole('generic');
+      const { container } = render(<Card>{undefined}</Card>);
+
+      const card = container.firstChild as HTMLElement;
       expect(card).toBeInTheDocument();
     });
 
@@ -364,14 +360,18 @@ describe('Card Component', () => {
   describe('Semantic HTML', () => {
     it('should render as div by default', () => {
       render(<Card>Content</Card>);
-      
-      const card = screen.getByText('Content').parentElement;
+
+      const card = screen.getByText('Content');
       expect(card?.tagName.toLowerCase()).toBe('div');
     });
 
     it('should allow custom div attributes', () => {
-      render(<Card id="custom-id" role="region" aria-label="Custom card">Content</Card>);
-      
+      render(
+        <Card id="custom-id" role="region" aria-label="Custom card">
+          Content
+        </Card>
+      );
+
       const card = screen.getByLabelText('Custom card');
       expect(card).toHaveAttribute('id', 'custom-id');
       expect(card).toHaveAttribute('role', 'region');

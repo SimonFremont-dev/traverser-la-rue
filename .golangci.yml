@@ -23,6 +23,7 @@ linters:
     paths:
       - ^vendor/
       - ^third_party/
+      - ^web/node_modules/
     rules:
       # tests are allowed to be looser: no need for pedantic style rules there
       - path: _test\.go$

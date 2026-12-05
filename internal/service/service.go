@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -9,14 +10,18 @@ import (
 	"github.com/SimonFremont-dev/traverser-la-rue/internal/repository"
 )
 
-// Service handles business logic
+const resumeSeparatorLength = 50
+
+var errSkillAlreadyExists = errors.New("skill already exists")
+
+// Service handles business logic.
 type Service struct {
 	repo      *repository.SQLiteRepository
 	sqlRepo   *repository.SQLRepository
 	extractor *keyword.Extractor
 }
 
-// NewService creates a new service
+// NewService creates a new service.
 func NewService(repo *repository.SQLiteRepository, sqlRepo *repository.SQLRepository) *Service {
 	// Initialize keyword extractor with technical keywords
 	categories := map[string][]string{}
@@ -29,13 +34,14 @@ func NewService(repo *repository.SQLiteRepository, sqlRepo *repository.SQLReposi
 	}
 }
 
-// ExtractKeywords extracts keywords from text
+// ExtractKeywords extracts keywords from text.
 func (s *Service) ExtractKeywords(text string) ([]string, error) {
 	keywords := s.extractor.ExtractTechnicalKeywords(text)
+
 	return keywords, nil
 }
 
-// ExtractAndStandardizeKeywords extracts keywords and tries to map them to standardized skills
+// ExtractAndStandardizeKeywords extracts keywords and tries to map them to standardized skills.
 func (s *Service) ExtractAndStandardizeKeywords(text string) ([]models.StandardizedSkill, error) {
 	keywords := s.extractor.ExtractTechnicalKeywords(text)
 
@@ -54,7 +60,7 @@ func (s *Service) ExtractAndStandardizeKeywords(text string) ([]models.Standardi
 	return result, nil
 }
 
-// MatchProfileToKeywords matches a profile against extracted keywords
+// MatchProfileToKeywords matches a profile against extracted keywords.
 func (s *Service) MatchProfileToKeywords(profileID int, keywords []string) (*models.MatchResponse, error) {
 	// Get profile
 	profile, err := s.repo.GetProfile(profileID)
@@ -62,9 +68,11 @@ func (s *Service) MatchProfileToKeywords(profileID int, keywords []string) (*mod
 		return nil, fmt.Errorf("failed to get profile: %w", err)
 	}
 
-	var matchedSkills []models.MatchedSkill
-	var unmatchedKeywords []string
-	var missingSkills []models.StandardizedSkill
+	var (
+		matchedSkills     []models.MatchedSkill
+		unmatchedKeywords []string
+		missingSkills     []models.StandardizedSkill
+	)
 
 	// Get all custom skills from profile
 	profileCustomSkills := make(map[string]models.CustomSkill)
@@ -91,6 +99,7 @@ func (s *Service) MatchProfileToKeywords(profileID int, keywords []string) (*mod
 		} else {
 			// Check if any profile skill contains the keyword
 			found := false
+
 			for _, skill := range profile.CustomSkills {
 				if strings.Contains(strings.ToLower(skill.Name), kwLower) {
 					matchedSkills = append(matchedSkills, models.MatchedSkill{
@@ -104,9 +113,11 @@ func (s *Service) MatchProfileToKeywords(profileID int, keywords []string) (*mod
 						MatchType:       "partial",
 					})
 					found = true
+
 					break
 				}
 			}
+
 			if !found {
 				unmatchedKeywords = append(unmatchedKeywords, kw)
 				missingSkills = append(missingSkills, models.StandardizedSkill{
@@ -127,7 +138,7 @@ func (s *Service) MatchProfileToKeywords(profileID int, keywords []string) (*mod
 	}, nil
 }
 
-// AddMissingSkill adds a skill to a profile after user confirmation
+// AddMissingSkill adds a skill to a profile after user confirmation.
 func (s *Service) AddMissingSkill(profileID int, skillName string, skillData *models.SkillUpdate) error {
 	// Check if skill already exists
 	exists, err := s.repo.CheckCustomSkillExists(profileID, skillName)
@@ -136,7 +147,7 @@ func (s *Service) AddMissingSkill(profileID int, skillName string, skillData *mo
 	}
 
 	if exists {
-		return fmt.Errorf("skill already exists")
+		return errSkillAlreadyExists
 	}
 
 	// Create custom skill from update data
@@ -155,7 +166,7 @@ func (s *Service) AddMissingSkill(profileID int, skillName string, skillData *mo
 	return nil
 }
 
-// GenerateResume generates a simple text resume based on profile and matched keywords
+// GenerateResume generates a simple text resume based on profile and matched keywords.
 func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatched bool) (string, error) {
 	// Get profile
 	profile, err := s.repo.GetProfile(profileID)
@@ -173,22 +184,25 @@ func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatc
 	var sb strings.Builder
 
 	// Header
-	sb.WriteString(fmt.Sprintf("=%s\n\n", strings.Repeat("=", 50)))
-	sb.WriteString(fmt.Sprintf("Name: %s\n", profile.Name))
-	sb.WriteString(fmt.Sprintf("Email: %s\n", profile.Email))
+	fmt.Fprintf(&sb, "=%s\n\n", strings.Repeat("=", resumeSeparatorLength))
+	fmt.Fprintf(&sb, "Name: %s\n", profile.Name)
+	fmt.Fprintf(&sb, "Email: %s\n", profile.Email)
 	sb.WriteString("\n")
 
 	// Experience
 	if len(profile.Experience) > 0 {
 		sb.WriteString("EXPERIENCE\n")
 		sb.WriteString(strings.Repeat("-", 50) + "\n")
+
 		for _, exp := range profile.Experience {
-			sb.WriteString(fmt.Sprintf("\n%s at %s\n", exp.Position, exp.Company))
-			sb.WriteString(fmt.Sprintf("  %s - %s\n", exp.StartDate, exp.EndDate))
+			fmt.Fprintf(&sb, "\n%s at %s\n", exp.Position, exp.Company)
+			fmt.Fprintf(&sb, "  %s - %s\n", exp.StartDate, exp.EndDate)
+
 			if exp.Description != "" {
-				sb.WriteString(fmt.Sprintf("  %s\n", exp.Description))
+				fmt.Fprintf(&sb, "  %s\n", exp.Description)
 			}
 		}
+
 		sb.WriteString("\n")
 	}
 
@@ -196,10 +210,12 @@ func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatc
 	if len(profile.Education) > 0 {
 		sb.WriteString("EDUCATION\n")
 		sb.WriteString(strings.Repeat("-", 50) + "\n")
+
 		for _, edu := range profile.Education {
-			sb.WriteString(fmt.Sprintf("\n%s in %s\n", edu.Degree, edu.FieldOfStudy))
-			sb.WriteString(fmt.Sprintf("  %s, %s - %s\n", edu.Institution, edu.StartDate, edu.EndDate))
+			fmt.Fprintf(&sb, "\n%s in %s\n", edu.Degree, edu.FieldOfStudy)
+			fmt.Fprintf(&sb, "  %s, %s - %s\n", edu.Institution, edu.StartDate, edu.EndDate)
 		}
+
 		sb.WriteString("\n")
 	}
 
@@ -210,29 +226,34 @@ func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatc
 	// Matched skills
 	if len(matchResult.MatchedSkills) > 0 {
 		sb.WriteString("\nMatched Skills:\n")
+
 		for _, skill := range matchResult.MatchedSkills {
 			proficiency := skill.Proficiency
 			if proficiency == "" {
 				proficiency = "Proficient"
 			}
-			sb.WriteString(fmt.Sprintf("  - %s (%s, %d years)\n", skill.SkillName, proficiency, skill.YearsExperience))
+
+			fmt.Fprintf(&sb, "  - %s (%s, %d years)\n", skill.SkillName, proficiency, skill.YearsExperience)
 		}
 	}
 
 	// Other custom skills from profile
 	if len(profile.CustomSkills) > len(matchResult.MatchedSkills) {
 		sb.WriteString("\nOther Skills:\n")
+
 		matchedSkillNames := make(map[string]bool)
 		for _, skill := range matchResult.MatchedSkills {
 			matchedSkillNames[skill.SkillName] = true
 		}
+
 		for _, skill := range profile.CustomSkills {
 			if !matchedSkillNames[skill.Name] {
 				proficiency := skill.Proficiency
 				if proficiency == "" {
 					proficiency = "Proficient"
 				}
-				sb.WriteString(fmt.Sprintf("  - %s (%s, %d years)\n", skill.Name, proficiency, skill.YearsExperience))
+
+				fmt.Fprintf(&sb, "  - %s (%s, %d years)\n", skill.Name, proficiency, skill.YearsExperience)
 			}
 		}
 	}
@@ -240,17 +261,18 @@ func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatc
 	// If includeUnmatched, show unmatched keywords as potential skills
 	if includeUnmatched && len(matchResult.UnmatchedKeywords) > 0 {
 		sb.WriteString("\nPotential Skills to Add:\n")
+
 		for _, kw := range matchResult.UnmatchedKeywords {
-			sb.WriteString(fmt.Sprintf("  - %s\n", kw))
+			fmt.Fprintf(&sb, "  - %s\n", kw)
 		}
 	}
 
-	sb.WriteString("\n" + strings.Repeat("=", 50) + "\n")
+	sb.WriteString("\n" + strings.Repeat("=", resumeSeparatorLength) + "\n")
 
 	return sb.String(), nil
 }
 
-// ProcessJobOffer processes a job offer: extracts keywords, matches to profile, and generates resume
+// ProcessJobOffer processes a job offer: extracts keywords, matches to profile, and generates resume.
 func (s *Service) ProcessJobOffer(profileID int, jobOffer *models.JobOffer) (*models.MatchResponse, string, error) {
 	// Save job offer to SQLite
 	if err := s.repo.SaveJobOffer(jobOffer); err != nil {
@@ -280,25 +302,27 @@ func (s *Service) ProcessJobOffer(profileID int, jobOffer *models.JobOffer) (*mo
 	return matchResult, resumeContent, nil
 }
 
-// SaveResume saves a resume
+// SaveResume saves a resume.
 func (s *Service) SaveResume(resume *models.Resume) error {
-	if err := s.repo.SaveResume(resume); err != nil {
+	err := s.repo.SaveResume(resume)
+	if err != nil {
 		return fmt.Errorf("failed to save resume: %w", err)
 	}
+
 	return nil
 }
 
-// GetAllProfiles returns all profiles
+// GetAllProfiles returns all profiles.
 func (s *Service) GetAllProfiles() ([]*models.Profile, error) {
 	return s.repo.GetAllProfiles()
 }
 
-// GetProfileSkills returns all custom skills for a profile
+// GetProfileSkills returns all custom skills for a profile.
 func (s *Service) GetProfileSkills(profileID int) ([]models.CustomSkill, error) {
 	return s.repo.GetProfileCustomSkills(profileID)
 }
 
-// GetAllSkills returns all skills from the SQL database
+// GetAllSkills returns all skills from the SQL database.
 func (s *Service) GetAllSkills() ([]models.SkillWithDetails, error) {
 	if s.sqlRepo == nil {
 		// Return empty array if SQL repository is not configured
@@ -307,6 +331,7 @@ func (s *Service) GetAllSkills() ([]models.SkillWithDetails, error) {
 
 	// Create skill repository
 	skillRepo := repository.NewSkillSQLRepository(s.sqlRepo.DB())
+
 	skills, err := skillRepo.GetAllSkills()
 	if err != nil {
 		return nil, err
@@ -319,15 +344,16 @@ func (s *Service) GetAllSkills() ([]models.SkillWithDetails, error) {
 			result[i] = *skill
 		}
 	}
+
 	return result, nil
 }
 
-// CreateProfile creates a new profile in SQLite
+// CreateProfile creates a new profile in SQLite.
 func (s *Service) CreateProfile(profile *models.Profile) error {
 	return s.repo.CreateProfile(profile)
 }
 
-// UpdateProfile updates a profile in SQLite
+// UpdateProfile updates a profile in SQLite.
 func (s *Service) UpdateProfile(profile *models.Profile) error {
 	return s.repo.UpdateProfile(profile)
 }

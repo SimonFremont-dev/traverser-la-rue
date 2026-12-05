@@ -1,320 +1,345 @@
 /**
  * useJobOffer Hook Tests
- * Test job offer-related custom hook
+ * Real API: useJobOffer() -> { jobOfferText, loadFromURL, loadFromText,
+ * extractKeywordsFromJobOffer, processJobOffer, hasJobOffer, getCharacterCount,
+ * getWordCount, resetJobOffer }.
+ * Keywords/loading/error/toast state lives in the nested zustand store.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { setupWorker } from 'msw';
+import { server } from '../test/setup';
 import { useJobOffer } from './useJobOffer';
+import useAppStore from '../stores/useAppStore';
+import type { KeywordExtractionResponse, MatchResponse, UrlFetchResponse } from '../types';
 
-// Set up MSW worker
-const worker = setupWorker();
-
-beforeEach(() => {
-  worker.start();
-});
-
-afterEach(() => {
-  worker.resetHandlers();
-  worker.stop();
-});
+const SAMPLE_CONTENT =
+  'Sample job offer text: We are hiring a Senior Developer with experience in Go, Python, and Docker.';
 
 describe('useJobOffer Hook', () => {
+  beforeEach(() => {
+    useAppStore.getState().resetAll();
+  });
+
   describe('Initial State', () => {
-    it('should return initial state', () => {
+    it('should return empty text, helper values of zero, and all action functions', () => {
       const { result } = renderHook(() => useJobOffer());
-      const { jobOffer, loading, error, setJobOffer, fetchFromURL, clearJobOffer } = result.current;
-      
-      expect(jobOffer).toEqual({ text: '', title: '', company: '', location: '', source: '' });
-      expect(loading).toBe(false);
-      expect(error).toBeNull();
-      expect(typeof setJobOffer).toBe('function');
-      expect(typeof fetchFromURL).toBe('function');
-      expect(typeof clearJobOffer).toBe('function');
+
+      expect(result.current.jobOfferText).toBe('');
+      expect(result.current.hasJobOffer()).toBe(false);
+      expect(result.current.getCharacterCount()).toBe(0);
+      expect(result.current.getWordCount()).toBe(0);
+      expect(typeof result.current.loadFromURL).toBe('function');
+      expect(typeof result.current.loadFromText).toBe('function');
+      expect(typeof result.current.extractKeywordsFromJobOffer).toBe('function');
+      expect(typeof result.current.processJobOffer).toBe('function');
+      expect(typeof result.current.resetJobOffer).toBe('function');
     });
   });
 
-  describe('setJobOffer', () => {
-    it('should set job offer text', async () => {
+  describe('loadFromText', () => {
+    it('should set the job offer text in the store', async () => {
       const { result } = renderHook(() => useJobOffer());
-      
+
       await act(async () => {
-        result.current.setJobOffer({
-          text: 'Senior Go Developer needed',
-          title: 'Senior Go Developer',
-          company: 'Tech Company',
-          location: 'Remote',
-          source: 'LinkedIn',
-        });
+        result.current.loadFromText('Senior Go Developer needed');
       });
 
-      expect(result.current.jobOffer.text).toBe('Senior Go Developer needed');
-      expect(result.current.jobOffer.title).toBe('Senior Go Developer');
-      expect(result.current.loading).toBe(false);
-      expect(result.current.error).toBeNull();
+      expect(result.current.jobOfferText).toBe('Senior Go Developer needed');
+      expect(useAppStore.getState().jobOffer.text).toBe('Senior Go Developer needed');
+      expect(result.current.hasJobOffer()).toBe(true);
+      expect(
+        useAppStore
+          .getState()
+          .toasts.toasts.some((t) => t.type === 'success' && t.message === 'Job offer text loaded')
+      ).toBe(true);
     });
 
-    it('should set only text', async () => {
+    it('should clear previously extracted keywords', async () => {
+      useAppStore.getState().keywords.setItems(['Go', 'Docker']);
       const { result } = renderHook(() => useJobOffer());
-      
+
       await act(async () => {
-        result.current.setJobOffer({ text: 'Job description text' });
+        result.current.loadFromText('New job text');
       });
 
-      expect(result.current.jobOffer.text).toBe('Job description text');
-      expect(result.current.jobOffer.title).toBe('');
-    });
-
-    it('should clear previous error when setting job offer', async () => {
-      const { result } = renderHook(() => useJobOffer());
-      
-      // Set error first
-      await act(async () => {
-        result.current.setError('Previous error');
-      });
-      
-      // Then set job offer
-      await act(async () => {
-        result.current.setJobOffer({ text: 'New text' });
-      });
-
-      expect(result.current.error).toBeNull();
+      expect(useAppStore.getState().keywords.items).toEqual([]);
     });
   });
 
-  describe('fetchFromURL', () => {
-    it('should fetch job offer from URL', async () => {
-      const mockContent = 'Senior Go Developer needed with Docker experience';
-      
-      worker.use(
-        http.get('/api/fetch-url', ({ request }) => {
-          const url = new URL(request.url);
-          const urlParam = url.searchParams.get('url');
-          
-          if (urlParam === 'http://example.com/job') {
-            return HttpResponse.json({
-              content: mockContent,
-              url: urlParam,
-              status: '200 OK',
-              length: mockContent.length,
-            });
-          }
-          return HttpResponse.json({ error: 'Not found' }, { status: 404 });
-        })
-      );
-
+  describe('loadFromURL', () => {
+    it('should fetch job offer content from a URL and store it as text', async () => {
       const { result } = renderHook(() => useJobOffer());
-      
+
+      let returned: UrlFetchResponse | undefined;
       await act(async () => {
-        await result.current.fetchFromURL('http://example.com/job');
+        returned = await result.current.loadFromURL('http://example.com/job');
       });
 
-      expect(result.current.jobOffer.text).toBe(mockContent);
-      expect(result.current.loading).toBe(false);
-      expect(result.current.error).toBeNull();
+      // Default MSW handler returns SAMPLE_CONTENT for non-LinkedIn URLs
+      expect(returned?.content).toBe(SAMPLE_CONTENT);
+      expect(result.current.jobOfferText).toBe(SAMPLE_CONTENT);
+      expect(useAppStore.getState().loading.isLoading).toBe(false);
+      expect(useAppStore.getState().error.message).toBeNull();
+      expect(
+        useAppStore
+          .getState()
+          .toasts.toasts.some(
+            (t) => t.type === 'success' && t.message === 'Job offer loaded from URL'
+          )
+      ).toBe(true);
     });
 
-    it('should handle LinkedIn URL error', async () => {
-      const linkedInUrl = 'https://linkedin.com/jobs/view/12345';
-      
-      worker.use(
-        http.get('/api/fetch-url', ({ request }) => {
-          const url = new URL(request.url);
-          const urlParam = url.searchParams.get('url');
-          
-          if (urlParam?.includes('linkedin.com')) {
-            return HttpResponse.json({
-              error: 'LinkedIn URLs cannot be fetched automatically due to their anti-scraping protection',
-              hint: 'Please copy the job description text directly and paste it into the text area',
-              url: urlParam,
-            });
-          }
-          return HttpResponse.json({ error: 'Not found' }, { status: 404 });
-        })
-      );
-
+    it('should throw when the fetched response contains an error (e.g. LinkedIn)', async () => {
       const { result } = renderHook(() => useJobOffer());
-      
+
       await act(async () => {
-        await result.current.fetchFromURL(linkedInUrl);
+        await expect(
+          result.current.loadFromURL('https://linkedin.com/jobs/view/12345')
+        ).rejects.toThrow('LinkedIn URLs cannot be fetched automatically');
       });
 
-      expect(result.current.error).toContain('LinkedIn URLs cannot be fetched');
+      expect(result.current.jobOfferText).toBe('');
+      expect(useAppStore.getState().error.message).toContain('LinkedIn URLs cannot be fetched');
+      expect(useAppStore.getState().error.details).toBe('Failed to fetch job offer from URL');
+      expect(useAppStore.getState().loading.isLoading).toBe(false);
     });
 
-    it('should handle missing URL parameter', async () => {
-      worker.use(
-        http.get('/api/fetch-url', () => {
-          return HttpResponse.json({ error: 'URL parameter is required' }, { status: 400 });
-        })
-      );
-
+    it('should reject when the URL parameter is missing', async () => {
       const { result } = renderHook(() => useJobOffer());
-      
+
       await act(async () => {
-        await result.current.fetchFromURL('');
+        await expect(result.current.loadFromURL('')).rejects.toThrow('URL parameter is required');
       });
 
-      expect(result.current.error).toBeDefined();
+      expect(useAppStore.getState().error.message).toBe('URL parameter is required');
+      expect(result.current.jobOfferText).toBe('');
     });
 
-    it('should handle network errors', async () => {
-      worker.use(
+    it('should reject with a network error message on connection failure', async () => {
+      server.use(
         http.get('/api/fetch-url', () => {
           return HttpResponse.error();
         })
       );
 
       const { result } = renderHook(() => useJobOffer());
-      
+
       await act(async () => {
-        try {
-          await result.current.fetchFromURL('http://example.com/job');
-        } catch (err) {
-          // Error caught
-        }
+        await expect(result.current.loadFromURL('http://example.com/job')).rejects.toThrow(
+          'Network error. Please check your connection.'
+        );
       });
 
-      expect(result.current.error).toBeDefined();
-    });
-  });
-
-  describe('clearJobOffer', () => {
-    it('should clear job offer state', async () => {
-      const { result } = renderHook(() => useJobOffer());
-      
-      // Set job offer first
-      await act(async () => {
-        result.current.setJobOffer({
-          text: 'Job text',
-          title: 'Job Title',
-          company: 'Company',
-          location: 'Location',
-          source: 'LinkedIn',
-        });
-        result.current.setError('Some error');
-      });
-
-      // Clear
-      await act(async () => {
-        result.current.clearJobOffer();
-      });
-
-      expect(result.current.jobOffer).toEqual({ text: '', title: '', company: '', location: '', source: '' });
-      expect(result.current.error).toBeNull();
-    });
-  });
-
-  describe('Validation', () => {
-    it('should validate job offer text length', async () => {
-      const { result } = renderHook(() => useJobOffer());
-      
-      await act(async () => {
-        result.current.setJobOffer({ text: 'a'.repeat(10001) });
-      });
-
-      // Should still set the value (validation happens on submit)
-      expect(result.current.jobOffer.text.length).toBe(10001);
+      expect(useAppStore.getState().error.message).toBe(
+        'Network error. Please check your connection.'
+      );
+      expect(useAppStore.getState().loading.isLoading).toBe(false);
     });
 
-    it('should accept empty job offer', async () => {
-      const { result } = renderHook(() => useJobOffer());
-      
-      await act(async () => {
-        result.current.clearJobOffer();
-      });
-
-      expect(result.current.jobOffer.text).toBe('');
-    });
-  });
-
-  describe('Loading States', () => {
-    it('should set loading during fetch', async () => {
-      let resolveRequest: () => void;
-      
-      worker.use(
+    it('should set global loading with a message while fetching', async () => {
+      let resolveRequest: ((response: Response) => void) | undefined;
+      server.use(
         http.get('/api/fetch-url', () => {
-          return new Promise((resolve) => {
-            resolveRequest = () => resolve(HttpResponse.json({
-              content: 'Test content',
-              url: 'http://example.com',
-              status: '200 OK',
-              length: 12,
-            }));
+          return new Promise<Response>((resolve) => {
+            resolveRequest = resolve;
           });
         })
       );
 
       const { result } = renderHook(() => useJobOffer());
-      
-      const fetchPromise = act(async () => {
-        result.current.fetchFromURL('http://example.com/job');
+
+      let promise!: Promise<UrlFetchResponse>;
+      act(() => {
+        promise = result.current.loadFromURL('http://example.com/job');
       });
 
-      // Loading should be true during request
-      // Note: Timing-dependent
-      
-      if (resolveRequest) {
-        resolveRequest();
-      }
-      
-      await fetchPromise;
-    });
+      // Wait until the request actually reaches the MSW handler
+      await waitFor(() => expect(resolveRequest).toBeDefined());
+      expect(useAppStore.getState().loading.isLoading).toBe(true);
+      expect(useAppStore.getState().loading.message).toBe('Fetching job offer from URL...');
 
-    it('should clear loading after fetch completes', async () => {
-      worker.use(
-        http.get('/api/fetch-url', () => {
-          return HttpResponse.json({
-            content: 'Test content',
-            url: 'http://example.com',
+      await act(async () => {
+        resolveRequest!(
+          HttpResponse.json({
+            content: 'Text',
+            url: 'http://example.com/job',
             status: '200 OK',
-            length: 12,
-          });
-        })
-      );
-
-      const { result } = renderHook(() => useJobOffer());
-      
-      await act(async () => {
-        await result.current.fetchFromURL('http://example.com/job');
+            length: 4,
+          })
+        );
+        await promise;
       });
 
-      expect(result.current.loading).toBe(false);
-    });
-
-    it('should clear loading after fetch fails', async () => {
-      worker.use(
-        http.get('/api/fetch-url', () => {
-          return HttpResponse.json({ error: 'Failed' }, { status: 500 });
-        })
-      );
-
-      const { result } = renderHook(() => useJobOffer());
-      
-      await act(async () => {
-        await result.current.fetchFromURL('http://example.com/job');
-      });
-
-      expect(result.current.loading).toBe(false);
-      expect(result.current.error).toBeDefined();
+      expect(useAppStore.getState().loading.isLoading).toBe(false);
+      expect(result.current.jobOfferText).toBe('Text');
     });
   });
 
-  describe('Integration with Workflow', () => {
-    it('should work with 4-step workflow', async () => {
+  describe('extractKeywordsFromJobOffer', () => {
+    it('should extract keywords from the loaded text and store them', async () => {
+      const keywords = ['senior', 'developer', 'experience'];
+      server.use(
+        http.post('/api/extract-keywords', async ({ request }) => {
+          const body = (await request.json()) as { text: string };
+          expect(body.text).toContain('Go');
+          return HttpResponse.json({ keywords } satisfies KeywordExtractionResponse);
+        })
+      );
+
       const { result } = renderHook(() => useJobOffer());
-      
-      // Step 1: Set job offer
+
       await act(async () => {
-        result.current.setJobOffer({ text: 'Senior Go Developer needed' });
+        result.current.loadFromText('Looking for a Go developer with experience');
       });
 
-      expect(result.current.jobOffer.text).toBe('Senior Go Developer needed');
-      
-      // Job offer is ready for step 2 (keyword extraction)
-      expect(result.current.jobOffer.text.length).toBeGreaterThan(0);
+      let returned: KeywordExtractionResponse | undefined;
+      await act(async () => {
+        returned = await result.current.extractKeywordsFromJobOffer();
+      });
+
+      expect(returned).toEqual({ keywords });
+      expect(useAppStore.getState().keywords.items).toEqual(keywords);
+      expect(useAppStore.getState().loading.isLoading).toBe(false);
+      expect(
+        useAppStore
+          .getState()
+          .toasts.toasts.some(
+            (t) => t.type === 'success' && t.message === `Extracted ${keywords.length} keyword(s)`
+          )
+      ).toBe(true);
+    });
+
+    it('should throw when there is no job offer text', async () => {
+      const { result } = renderHook(() => useJobOffer());
+
+      await act(async () => {
+        await expect(result.current.extractKeywordsFromJobOffer()).rejects.toThrow(
+          'No job offer text to extract keywords from'
+        );
+      });
+
+      expect(
+        useAppStore
+          .getState()
+          .toasts.toasts.some(
+            (t) => t.type === 'error' && t.message === 'No job offer text to extract keywords from'
+          )
+      ).toBe(true);
+    });
+
+    it('should set the store error and rethrow when extraction fails', async () => {
+      server.use(
+        http.post('/api/extract-keywords', () =>
+          HttpResponse.json({ error: 'Extractor unavailable' }, { status: 500 })
+        )
+      );
+
+      const { result } = renderHook(() => useJobOffer());
+
+      await act(async () => {
+        result.current.loadFromText('Some job text');
+      });
+
+      await act(async () => {
+        await expect(result.current.extractKeywordsFromJobOffer()).rejects.toThrow(
+          'Extractor unavailable'
+        );
+      });
+
+      expect(useAppStore.getState().error.message).toBe('Extractor unavailable');
+      expect(useAppStore.getState().error.details).toBe('Failed to extract keywords');
+      expect(useAppStore.getState().keywords.items).toEqual([]);
+      expect(useAppStore.getState().loading.isLoading).toBe(false);
+    });
+  });
+
+  describe('processJobOffer', () => {
+    it('should process the loaded job offer and store unmatched keywords', async () => {
+      const match: MatchResponse = {
+        matched_skills: [],
+        unmatched_keywords: ['Go', 'Kubernetes'],
+        missing_skills: [],
+      };
+      server.use(
+        http.post('/api/job-offers/process', async ({ request }) => {
+          const url = new URL(request.url);
+          expect(url.searchParams.get('profile_id')).toBe('1');
+          const body = (await request.json()) as { raw_content?: string };
+          expect(body.raw_content).toContain('Go');
+          return HttpResponse.json({ match, resume: 'Generated CV text' });
+        })
+      );
+
+      const { result } = renderHook(() => useJobOffer());
+
+      await act(async () => {
+        result.current.loadFromText('Job offer mentioning Go and Kubernetes');
+      });
+
+      let returned: { keywords: string[]; match: unknown; resume: string } | undefined;
+      await act(async () => {
+        returned = await result.current.processJobOffer(1);
+      });
+
+      expect(returned).toEqual({
+        keywords: ['Go', 'Kubernetes'],
+        match,
+        resume: 'Generated CV text',
+      });
+      expect(useAppStore.getState().keywords.items).toEqual(['Go', 'Kubernetes']);
+      expect(useAppStore.getState().loading.isLoading).toBe(false);
+      expect(
+        useAppStore
+          .getState()
+          .toasts.toasts.some(
+            (t) => t.type === 'success' && t.message === 'Job offer processed successfully'
+          )
+      ).toBe(true);
+    });
+
+    it('should throw when there is no job offer text to process', async () => {
+      const { result } = renderHook(() => useJobOffer());
+
+      await act(async () => {
+        await expect(result.current.processJobOffer(1)).rejects.toThrow(
+          'No job offer text to process'
+        );
+      });
+    });
+  });
+
+  describe('Helpers and reset', () => {
+    it('should compute hasJobOffer, character count and word count', async () => {
+      const { result } = renderHook(() => useJobOffer());
+
+      await act(async () => {
+        result.current.loadFromText('Hello world test');
+      });
+
+      expect(result.current.hasJobOffer()).toBe(true);
+      expect(result.current.getCharacterCount()).toBe(16);
+      expect(result.current.getWordCount()).toBe(3);
+    });
+
+    it('resetJobOffer should clear the text and the keywords', async () => {
+      useAppStore.getState().keywords.setItems(['Go']);
+      const { result } = renderHook(() => useJobOffer());
+
+      await act(async () => {
+        result.current.loadFromText('Some job offer');
+      });
+      expect(result.current.jobOfferText).toBe('Some job offer');
+
+      await act(async () => {
+        result.current.resetJobOffer();
+      });
+
+      expect(result.current.jobOfferText).toBe('');
+      expect(useAppStore.getState().keywords.items).toEqual([]);
+      expect(result.current.hasJobOffer()).toBe(false);
+      expect(result.current.getWordCount()).toBe(0);
     });
   });
 });
