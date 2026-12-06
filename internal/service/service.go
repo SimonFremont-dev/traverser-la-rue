@@ -366,7 +366,11 @@ var errProfileExists = errors.New("profile already exists")
 func (s *Service) GetSingleProfile() (*models.Profile, error) {
 	profile, err := s.repo.GetSingleProfile()
 	if err != nil {
-		return nil, ErrNoProfile
+		if errors.Is(err, repository.ErrProfileNotFound) {
+			return nil, ErrNoProfile
+		}
+
+		return nil, fmt.Errorf("failed to get single profile: %w", err)
 	}
 
 	// Load full profile with nested data

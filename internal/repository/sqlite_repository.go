@@ -323,7 +323,7 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 
 	// Get profile
 	err := r.db.QueryRow(
-		"SELECT id, name, family_name, email, phone FROM profiles WHERE id = ?", id,
+		"SELECT id, name, family_name, email, COALESCE(phone, '') AS phone FROM profiles WHERE id = ?", id,
 	).Scan(&profile.ID, &profile.Name, &profile.FamilyName, &profile.Email, &profile.Phone)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -714,7 +714,9 @@ func (r *SQLiteRepository) SaveResume(resume *models.Resume) error {
 
 // GetAllProfiles returns all profiles
 func (r *SQLiteRepository) GetAllProfiles() ([]*models.Profile, error) {
-	rows, err := r.db.QueryContext(context.Background(), "SELECT id, name, family_name, email, phone FROM profiles")
+	query := "SELECT id, name, family_name, email, COALESCE(phone, '') AS phone FROM profiles"
+
+	rows, err := r.db.QueryContext(context.Background(), query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get profiles: %w", err)
 	}
@@ -1094,8 +1096,8 @@ func (r *SQLiteRepository) deleteEntityWithSkills(
 // errProfileAlreadyExists is returned when trying to create a second profile.
 var errProfileAlreadyExists = errors.New("profile already exists")
 
-// errProfileNotFound is returned when no profile row exists.
-var errProfileNotFound = errors.New("profile not found")
+// ErrProfileNotFound is returned when no profile row exists.
+var ErrProfileNotFound = errors.New("profile not found")
 
 // GetSingleProfile returns the first (and only) profile, or errProfileNotFound if none exists.
 func (r *SQLiteRepository) GetSingleProfile() (*models.Profile, error) {
@@ -1104,11 +1106,11 @@ func (r *SQLiteRepository) GetSingleProfile() (*models.Profile, error) {
 
 	err := r.db.QueryRowContext(
 		context.Background(),
-		"SELECT id, name, family_name, email, phone FROM profiles ORDER BY id LIMIT 1",
+		"SELECT id, name, family_name, email, COALESCE(phone, '') AS phone FROM profiles ORDER BY id LIMIT 1",
 	).Scan(&profile.ID, &profile.Name, &profile.FamilyName, &profile.Email, &profile.Phone)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, errProfileNotFound
+			return nil, ErrProfileNotFound
 		}
 
 		return nil, fmt.Errorf("failed to get single profile: %w", err)
