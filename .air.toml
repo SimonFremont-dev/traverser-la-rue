@@ -1,0 +1,17 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  bin = "./tmp/main"
+  cmd = "go build -o ./tmp/main ./cmd/traverser-la-rue"
+  delay = 1000
+  exclude_dir = ["tmp", "web", "data", "output", "bin", "docs", "migrations"]
+  exclude_file = []
+  include_ext = ["go"]
+  exclude_regex = ["_test.go"]
+
+[log]
+  time = true
+
+[misc]
+  clean_on_exit = true

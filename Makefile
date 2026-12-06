@@ -1,4 +1,4 @@
-.PHONY: setup run test lint fmt fmt-check security build clean docker-up docker-down docker-build k8s-deploy k8s-destroy hooks env db-lint db-new db-apply db-status
+.PHONY: setup run test lint fmt fmt-check security build clean docker-up docker-down docker-dev docker-dev-down docker-build k8s-deploy k8s-destroy hooks env db-lint db-new db-apply db-status
 
 PROJECT ?= traverser-la-rue
 DOCKER_IMAGE ?= $(PROJECT):latest
@@ -49,6 +49,12 @@ docker-up:
 
 docker-down:
 	docker compose down
+
+docker-dev:
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+
+docker-dev-down:
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml down
 
 docker-build:
 	docker build -t $(DOCKER_IMAGE) .
