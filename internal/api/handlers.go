@@ -30,11 +30,16 @@ func NewHandlers(service *service.Service) *Handlers {
 
 // SetupRoutes sets up API routes
 func (h *Handlers) SetupRoutes(r *mux.Router) {
-	// Profile routes
+	// Profile routes (legacy, multi-profile — kept for backward compat)
 	r.HandleFunc("/api/profiles", h.listProfiles).Methods("GET")
 	r.HandleFunc("/api/profiles", h.createProfile).Methods("POST")
 	r.HandleFunc("/api/profiles/{id}", h.getProfile).Methods("GET")
 	r.HandleFunc("/api/profiles/{id}", h.updateProfile).Methods("PUT")
+
+	// Single-profile routes (no ID in path)
+	r.HandleFunc("/api/profile", h.getSingleProfile).Methods("GET")
+	r.HandleFunc("/api/profile", h.createSingleProfile).Methods("POST")
+	r.HandleFunc("/api/profile", h.updateSingleProfile).Methods("PUT")
 
 	// Skill routes
 	r.HandleFunc("/api/profiles/{id}/skills", h.listSkills).Methods("GET")
@@ -187,6 +192,94 @@ func (h *Handlers) updateProfile(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(profile)
+}
+
+// getSingleProfile returns the single profile, or 404 if none exists.
+func (h *Handlers) getSingleProfile(writer http.ResponseWriter, _ *http.Request) {
+	profile, err := h.service.GetSingleProfile()
+	if err != nil {
+		if errors.Is(err, service.ErrNoProfile) {
+			http.Error(writer, "No profile exists", http.StatusNotFound)
+
+			return
+		}
+
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
+	writer.Header().Set("Content-Type", "application/json")
+
+	err = json.NewEncoder(writer).Encode(profile)
+	if err != nil {
+		log.Printf("failed to encode response: %v", err)
+	}
+}
+
+// createSingleProfile creates the single profile. Returns 409 if one already exists.
+func (h *Handlers) createSingleProfile(writer http.ResponseWriter, request *http.Request) {
+	var profile models.Profile
+
+	err := json.NewDecoder(request.Body).Decode(&profile)
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	err = h.service.CreateSingleProfile(&profile)
+	if err != nil {
+		if err.Error() == "profile already exists" {
+			http.Error(writer, "Profile already exists", http.StatusConflict)
+
+			return
+		}
+
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(http.StatusCreated)
+
+	err = json.NewEncoder(writer).Encode(profile)
+	if err != nil {
+		log.Printf("failed to encode response: %v", err)
+	}
+}
+
+// updateSingleProfile updates the single profile. Returns 404 if none exists.
+func (h *Handlers) updateSingleProfile(writer http.ResponseWriter, request *http.Request) {
+	var profile models.Profile
+
+	err := json.NewDecoder(request.Body).Decode(&profile)
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	err = h.service.UpdateSingleProfile(&profile)
+	if err != nil {
+		if errors.Is(err, service.ErrNoProfile) {
+			http.Error(writer, "No profile exists", http.StatusNotFound)
+
+			return
+		}
+
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
+	writer.Header().Set("Content-Type", "application/json")
+
+	err = json.NewEncoder(writer).Encode(profile)
+	if err != nil {
+		log.Printf("failed to encode response: %v", err)
+	}
 }
 
 // listSkills lists skills for a profile

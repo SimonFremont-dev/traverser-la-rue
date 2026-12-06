@@ -6,7 +6,8 @@ import { defineConfig } from "vitest/config";
 // In dev (docker-compose.dev.yml), the Vite dev server proxies /api to the
 // Go backend container so the frontend can call the API directly.
 const apiProxyTarget =
-  process.env.VITE_API_PROXY ?? "http://localhost:8080";
+  (import.meta.env?.VITE_API_PROXY as string | undefined) ??
+  "http://localhost:8080";
 
 export default defineConfig({
   base: "/static/",

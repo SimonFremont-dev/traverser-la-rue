@@ -14,11 +14,12 @@ import type {
 
 interface MainPanelProps {
   profile: Profile;
-  profiles: Profile[];
   selected: SelectedItem | null;
   matchResult: MatchResult | null;
-  onSelectProfile: (id: number) => void;
-  onProfileFieldChange: (field: "name" | "email", value: string) => void;
+  onProfileFieldChange: (
+    field: "name" | "family_name" | "email" | "phone",
+    value: string,
+  ) => void;
   onSelectItem: (selected: SelectedItem | null) => void;
   onAddItem: (kind: EntityKind, body: CreateItemRequest) => void;
   onUpdateItem: (selected: SelectedItem, body: UpdateItemRequest) => void;
@@ -383,10 +384,8 @@ function AddProjectForm({
 
 export function MainPanel({
   profile,
-  profiles,
   selected,
   matchResult,
-  onSelectProfile,
   onProfileFieldChange,
   onSelectItem,
   onAddItem,
@@ -406,21 +405,6 @@ export function MainPanel({
     <section className="panel main-panel">
       <h2>Profile</h2>
 
-      <div className="input-group">
-        <label htmlFor="profile-select">Profile:</label>
-        <select
-          id="profile-select"
-          value={profile.id}
-          onChange={(e) => onSelectProfile(Number(e.target.value))}
-        >
-          {profiles.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} ({p.email})
-            </option>
-          ))}
-        </select>
-      </div>
-
       <div className="inline-actions">
         <div className="input-group" style={{ flex: 1 }}>
           <label htmlFor="profile-name">Name:</label>
@@ -432,12 +416,33 @@ export function MainPanel({
           />
         </div>
         <div className="input-group" style={{ flex: 1 }}>
+          <label htmlFor="profile-family-name">Family name:</label>
+          <input
+            type="text"
+            id="profile-family-name"
+            value={profile.family_name}
+            onChange={(e) => onProfileFieldChange("family_name", e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="inline-actions">
+        <div className="input-group" style={{ flex: 1 }}>
           <label htmlFor="profile-email">Email:</label>
           <input
             type="email"
             id="profile-email"
             value={profile.email}
             onChange={(e) => onProfileFieldChange("email", e.target.value)}
+          />
+        </div>
+        <div className="input-group" style={{ flex: 1 }}>
+          <label htmlFor="profile-phone">Phone:</label>
+          <input
+            type="tel"
+            id="profile-phone"
+            value={profile.phone ?? ""}
+            onChange={(e) => onProfileFieldChange("phone", e.target.value)}
           />
         </div>
       </div>

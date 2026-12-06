@@ -61,9 +61,12 @@ type SkillRef struct {
 
 // Profile represents personal data stored in SQLite
 type Profile struct {
-	ID           int                 `json:"id"`
-	Name         string              `json:"name"`
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+	//nolint:tagliatelle // snake_case is the API contract
+	FamilyName   string              `json:"family_name"`
 	Email        string              `json:"email"`
+	Phone        string              `json:"phone,omitempty"`
 	Skills       []ProfileSkill      `json:"skills"`
 	CustomSkills []CustomSkill       `json:"custom_skills,omitempty"`
 	Experience   []ProfileExperience `json:"experience"`

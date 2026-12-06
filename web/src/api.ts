@@ -63,7 +63,7 @@ const ENTITY_PATH: Record<EntityKind, string> = {
 };
 
 export const api = {
-  // ---- profiles ----
+  // ---- profiles (legacy, multi-profile) ----
   listProfiles: () => request<Profile[]>("/profiles"),
 
   createProfile: (body: CreateProfileRequest) =>
@@ -73,6 +73,15 @@ export const api = {
 
   updateProfile: (id: number, body: UpdateProfileRequest) =>
     request<Profile>(`/profiles/${id}`, jsonInit(body, "PUT")),
+
+  // ---- single profile (no ID in path) ----
+  getSingleProfile: () => request<Profile>("/profile"),
+
+  createSingleProfile: (body: CreateProfileRequest) =>
+    request<Profile>("/profile", jsonInit(body)),
+
+  updateSingleProfile: (body: UpdateProfileRequest) =>
+    request<Profile>("/profile", jsonInit(body, "PUT")),
 
   // ---- experiences ----
   listExperiences: (profileId: number) =>

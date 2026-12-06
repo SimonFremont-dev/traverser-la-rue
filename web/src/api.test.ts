@@ -27,12 +27,13 @@ test("listProfiles GETs /api/profiles", async () => {
 
 test("createProfile POSTs to /api/profiles with JSON body", async () => {
   const fetchMock = mockFetchOnce({ id: 2, name: "John", email: "j@x.io" });
-  await api.createProfile({ name: "John", email: "j@x.io" });
+  await api.createProfile({ name: "John", family_name: "Doe", email: "j@x.io" });
   const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
   expect(url).toBe("/api/profiles");
   expect(init.method).toBe("POST");
   expect(JSON.parse(String(init.body))).toEqual({
     name: "John",
+    family_name: "Doe",
     email: "j@x.io",
   });
 });
