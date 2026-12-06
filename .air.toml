@@ -3,7 +3,7 @@ tmp_dir = "tmp"
 
 [build]
   bin = "./tmp/main"
-  cmd = "go build -o ./tmp/main ./cmd/traverser-la-rue"
+  cmd = "go build -buildvcs=false -o ./tmp/main ./cmd/traverser-la-rue"
   delay = 1000
   exclude_dir = ["tmp", "web", "data", "output", "bin", "docs", "migrations"]
   exclude_file = []
