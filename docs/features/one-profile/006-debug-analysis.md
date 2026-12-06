@@ -66,3 +66,20 @@ Reproduced against the existing `data/personal.db` (old schema, 1 existing row).
 | `POST /api/profile` (fresh DB) | 201 | **201** (unchanged, correct) |
 
 All backend tests pass, all 39 frontend tests pass, 0 lint issues.
+
+---
+
+## Round 2 — "still doesn't work" after first fix
+
+**Timestamp**: 2026-12-06T23:45:00Z
+
+### Root cause: nil slices encoded as `null` crash the React frontend
+
+#### 4. `POST /api/profile` returned `null` for array fields — Probability: 95%
+- **Category**: runtime-error
+- **Description**: Go encodes nil slices as `null` (not `[]`). The `Profile` struct fields `Skills`, `Experience`, `Education`, `Projects` lack `omitempty`, so the create response contained `"experiences":null,...`. The React frontend then accessed `profile.experiences.length` → `TypeError: Cannot read properties of null` → component crash → blank screen / error.
+- **Evidence**: `createSingleProfile` handler encoded the raw `profile` from the request body (all slices nil). Frontend `MainPanel` does `section.items.length === 0` where `items = profile.experiences`.
+- **Fixes applied**:
+  1. `createSingleProfile` handler now calls `GetSingleProfile()` after create to return the full profile
+  2. `repo.GetProfile` initializes all slices to empty arrays
+  3. Frontend `normalizeProfile()` defaults null arrays to `[]` (defensive)

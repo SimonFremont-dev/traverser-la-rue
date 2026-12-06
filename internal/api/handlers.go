@@ -241,10 +241,19 @@ func (h *Handlers) createSingleProfile(writer http.ResponseWriter, request *http
 		return
 	}
 
+	// Load the full profile (with nested data) for the response so the
+	// frontend receives initialized arrays instead of null.
+	full, err := h.service.GetSingleProfile()
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
 	writer.Header().Set("Content-Type", "application/json")
 	writer.WriteHeader(http.StatusCreated)
 
-	err = json.NewEncoder(writer).Encode(profile)
+	err = json.NewEncoder(writer).Encode(full)
 	if err != nil {
 		log.Printf("failed to encode response: %v", err)
 	}

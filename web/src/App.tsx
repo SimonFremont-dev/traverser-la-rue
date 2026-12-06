@@ -17,6 +17,16 @@ import type {
   UpdateItemRequest,
 } from "./types";
 
+function normalizeProfile(p: Profile): Profile {
+  return {
+    ...p,
+    experiences: p.experiences ?? [],
+    education: p.education ?? [],
+    projects: p.projects ?? [],
+    custom_skills: p.custom_skills ?? [],
+  };
+}
+
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [selected, setSelected] = useState<SelectedItem | null>(null);
@@ -62,7 +72,7 @@ export default function App() {
 
   const loadProfile = useCallback(async (id: number) => {
     const full = await api.getProfile(id);
-    setProfile(full);
+    setProfile(normalizeProfile(full));
     setSelected(null);
   }, []);
 
@@ -70,7 +80,7 @@ export default function App() {
     void (async () => {
       try {
         const single = await api.getSingleProfile();
-        setProfile(single);
+        setProfile(normalizeProfile(single));
         setSelected(null);
       } catch {
         // 404 means no profile yet — show the creation form
@@ -195,7 +205,7 @@ export default function App() {
         email: profile.email,
         phone: profile.phone,
       });
-      setProfile(updated);
+      setProfile(normalizeProfile(updated));
       showToast("Profile saved!", "info");
     });
 
@@ -283,7 +293,7 @@ export default function App() {
         email: newEmail.trim(),
         phone: newPhone.trim() || undefined,
       });
-      setProfile(created);
+      setProfile(normalizeProfile(created));
       setNewName("");
       setNewFamilyName("");
       setNewEmail("");

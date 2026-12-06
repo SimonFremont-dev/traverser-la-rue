@@ -319,7 +319,14 @@ func nullableString(s string) any {
 
 // GetProfile retrieves a profile by ID
 func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
-	profile := &models.Profile{}
+	//nolint:exhaustruct,exhaustruct_v5 // slices initialized; scalar fields scanned below
+	profile := &models.Profile{
+		Skills:       []models.ProfileSkill{},
+		CustomSkills: []models.CustomSkill{},
+		Experience:   []models.ProfileExperience{},
+		Education:    []models.ProfileEducation{},
+		Projects:     []models.Project{},
+	}
 
 	// Get profile
 	err := r.db.QueryRow(
