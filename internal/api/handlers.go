@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -38,6 +39,49 @@ func (h *Handlers) SetupRoutes(r *mux.Router) {
 	// Skill routes
 	r.HandleFunc("/api/profiles/{id}/skills", h.listSkills).Methods("GET")
 	r.HandleFunc("/api/profiles/{id}/skills", h.addSkill).Methods("POST")
+
+	// Experience, education and project CRUD
+	registerEntityRoutes(r, "/api/profiles/{id}/experiences", "expId", entityCRUD[models.ProfileExperience]{
+		add:    h.service.AddExperience,
+		update: h.service.UpdateExperience,
+		remove: h.service.DeleteExperience,
+		setID:  func(e *models.ProfileExperience, id int) { e.ID = id },
+	})
+	registerEntityRoutes(r, "/api/profiles/{id}/education", "eduId", entityCRUD[models.ProfileEducation]{
+		add:    h.service.AddEducation,
+		update: h.service.UpdateEducation,
+		remove: h.service.DeleteEducation,
+		setID:  func(e *models.ProfileEducation, id int) { e.ID = id },
+	})
+	registerEntityRoutes(r, "/api/profiles/{id}/projects", "projId", entityCRUD[models.Project]{
+		add:    h.service.AddProject,
+		update: h.service.UpdateProject,
+		remove: h.service.DeleteProject,
+		setID:  func(p *models.Project, id int) { p.ID = id },
+	})
+
+	// Skill linking on experiences, education and projects
+	for _, entity := range []struct{ path, kind string }{
+		{"experiences/{expId}", "experience"},
+		{"education/{eduId}", "education"},
+		{"projects/{projId}", "project"},
+	} {
+		base := "/api/profiles/{id}/" + entity.path + "/skills"
+		r.HandleFunc(base, h.linkEntitySkillHandler(entity.kind)).Methods("POST")
+		r.HandleFunc(base+"/{skillId}", h.linkEntitySkillHandler(entity.kind)).Methods("POST")
+		r.HandleFunc(base+"/{skillId}", h.unlinkEntitySkillHandler(entity.kind)).Methods("DELETE")
+	}
+
+	// Custom skills
+	r.HandleFunc("/api/profiles/{id}/custom-skills", h.listCustomSkills).Methods("GET")
+	r.HandleFunc("/api/profiles/{id}/custom-skills", h.createCustomSkill).Methods("POST")
+	r.HandleFunc("/api/profiles/{id}/custom-skills/{skillId}", h.deleteCustomSkill).Methods("DELETE")
+
+	// Skills dictionary search
+	r.HandleFunc("/api/skills/search", h.searchSkills).Methods("GET")
+
+	// Export
+	r.HandleFunc("/api/export", h.exportResume).Methods("POST")
 
 	// Keyword extraction routes
 	r.HandleFunc("/api/extract-keywords", h.extractKeywords).Methods("POST")
@@ -108,7 +152,7 @@ func (h *Handlers) getProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	profile, err := h.service.MatchProfileToKeywords(id, []string{})
+	profile, err := h.service.GetProfile(id)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -413,4 +457,359 @@ func (h *Handlers) getAllSkills(w http.ResponseWriter, r *http.Request) {
 		"skills": skills,
 		"count":  len(skills),
 	})
+}
+
+// errInvalidPathID is returned when a path variable is not a valid integer ID.
+var errInvalidPathID = errors.New("invalid path ID")
+
+// parsePathID extracts and converts a path variable to an int.
+func parsePathID(vars map[string]string, name string) (int, error) {
+	id, err := strconv.Atoi(vars[name])
+	if err != nil {
+		return 0, fmt.Errorf("%w: %s=%s", errInvalidPathID, name, vars[name])
+	}
+
+	return id, nil
+}
+
+// writeJSON encodes v as JSON with the given status code.
+func writeJSON(writer http.ResponseWriter, status int, v any) {
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(status)
+
+	err := json.NewEncoder(writer).Encode(v)
+	if err != nil {
+		log.Printf("failed to encode response: %v", err)
+	}
+}
+
+// entityIDVar returns the path variable holding the entity ID for each entity kind.
+func entityIDVar(entityType string) string {
+	switch entityType {
+	case "experience":
+		return "expId"
+	case "education":
+		return "eduId"
+	case "project":
+		return "projId"
+	}
+
+	return ""
+}
+
+// entityCRUD groups the service operations for one entity kind (experience,
+// education or project).
+type entityCRUD[T any] struct {
+	add    func(profileID int, entity *T) error
+	update func(profileID int, entity *T) error
+	remove func(profileID, entityID int) error
+	setID  func(entity *T, id int)
+}
+
+// registerEntityRoutes registers POST/PUT/DELETE CRUD routes for an entity kind.
+func registerEntityRoutes[T any](r *mux.Router, base, idVar string, crud entityCRUD[T]) {
+	item := base + "/{" + idVar + "}"
+	r.HandleFunc(base, addEntityHandler(crud)).Methods("POST")
+	r.HandleFunc(item, updateEntityHandler(crud, idVar)).Methods("PUT")
+	r.HandleFunc(item, deleteEntityHandler(crud, idVar)).Methods("DELETE")
+}
+
+// parseProfileAndEntityID extracts the profile ID and the entity ID path variables.
+func parseProfileAndEntityID(request *http.Request, idVar string) (int, int, error) {
+	vars := mux.Vars(request)
+
+	profileID, err := parsePathID(vars, "id")
+	if err != nil {
+		return 0, 0, err
+	}
+
+	entityID, err := parsePathID(vars, idVar)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	return profileID, entityID, nil
+}
+
+// addEntityHandler handles POST on an entity collection.
+func addEntityHandler[T any](crud entityCRUD[T]) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		vars := mux.Vars(request)
+
+		profileID, err := parsePathID(vars, "id")
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusBadRequest)
+
+			return
+		}
+
+		var entity T
+
+		err = json.NewDecoder(request.Body).Decode(&entity)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusBadRequest)
+
+			return
+		}
+
+		err = crud.add(profileID, &entity)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+			return
+		}
+
+		writeJSON(writer, http.StatusCreated, entity)
+	}
+}
+
+// updateEntityHandler handles PUT on a single entity.
+func updateEntityHandler[T any](crud entityCRUD[T], idVar string) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		profileID, entityID, err := parseProfileAndEntityID(request, idVar)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusBadRequest)
+
+			return
+		}
+
+		var entity T
+
+		err = json.NewDecoder(request.Body).Decode(&entity)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusBadRequest)
+
+			return
+		}
+
+		crud.setID(&entity, entityID)
+
+		err = crud.update(profileID, &entity)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+			return
+		}
+
+		writeJSON(writer, http.StatusOK, entity)
+	}
+}
+
+// deleteEntityHandler handles DELETE on a single entity.
+func deleteEntityHandler[T any](crud entityCRUD[T], idVar string) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		profileID, entityID, err := parseProfileAndEntityID(request, idVar)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusBadRequest)
+
+			return
+		}
+
+		err = crud.remove(profileID, entityID)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+			return
+		}
+
+		writer.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// --- Entity skill links ---.
+
+// linkEntitySkillHandler links a skill to an entity (experience, education or project).
+func (h *Handlers) linkEntitySkillHandler(entityType string) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		vars := mux.Vars(request)
+
+		entityID, err := parsePathID(vars, entityIDVar(entityType))
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusBadRequest)
+
+			return
+		}
+
+		var ref models.SkillRef
+
+		err = json.NewDecoder(request.Body).Decode(&ref)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusBadRequest)
+
+			return
+		}
+
+		// An optional skill ID in the path takes precedence over the body.
+		skillID, pathErr := parsePathID(vars, "skillId")
+		if pathErr == nil {
+			ref.ID = skillID
+		}
+
+		err = h.service.LinkEntitySkill(entityType, entityID, ref)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+			return
+		}
+
+		writeJSON(writer, http.StatusOK, ref)
+	}
+}
+
+// unlinkEntitySkillHandler removes a skill link from an entity.
+func (h *Handlers) unlinkEntitySkillHandler(entityType string) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		vars := mux.Vars(request)
+
+		entityID, err := parsePathID(vars, entityIDVar(entityType))
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusBadRequest)
+
+			return
+		}
+
+		skillID, err := parsePathID(vars, "skillId")
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusBadRequest)
+
+			return
+		}
+
+		source := request.URL.Query().Get("source")
+		if source == "" {
+			source = "db"
+		}
+
+		err = h.service.UnlinkEntitySkill(entityType, entityID, skillID, source)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+			return
+		}
+
+		writer.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// --- Custom skills ---.
+
+// listCustomSkills lists the custom skills of a profile.
+func (h *Handlers) listCustomSkills(writer http.ResponseWriter, request *http.Request) {
+	vars := mux.Vars(request)
+
+	profileID, err := parsePathID(vars, "id")
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	skills, err := h.service.GetProfileSkills(profileID)
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
+	writeJSON(writer, http.StatusOK, skills)
+}
+
+// createCustomSkill creates a custom skill for a profile.
+func (h *Handlers) createCustomSkill(writer http.ResponseWriter, request *http.Request) {
+	vars := mux.Vars(request)
+
+	profileID, err := parsePathID(vars, "id")
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	var skill models.CustomSkill
+
+	err = json.NewDecoder(request.Body).Decode(&skill)
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	err = h.service.CreateCustomSkill(profileID, &skill)
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
+	writeJSON(writer, http.StatusCreated, skill)
+}
+
+// deleteCustomSkill deletes a custom skill from a profile.
+func (h *Handlers) deleteCustomSkill(writer http.ResponseWriter, request *http.Request) {
+	vars := mux.Vars(request)
+
+	profileID, err := parsePathID(vars, "id")
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	skillID, err := parsePathID(vars, "skillId")
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	err = h.service.DeleteCustomSkill(profileID, skillID)
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
+	writer.WriteHeader(http.StatusNoContent)
+}
+
+// --- Skills search ---.
+
+// searchSkills searches the skills dictionary by query.
+func (h *Handlers) searchSkills(writer http.ResponseWriter, request *http.Request) {
+	query := request.URL.Query().Get("q")
+
+	skills, err := h.service.SearchSkills(query)
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
+	writeJSON(writer, http.StatusOK, map[string]any{
+		"skills": skills,
+		"count":  len(skills),
+	})
+}
+
+// --- Export ---.
+
+// exportResume exports the selected profile sections as resume content.
+func (h *Handlers) exportResume(writer http.ResponseWriter, request *http.Request) {
+	var req models.ExportRequest
+
+	err := json.NewDecoder(request.Body).Decode(&req)
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	resp, err := h.service.ExportResume(&req)
+	if err != nil {
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
+	writeJSON(writer, http.StatusOK, resp)
 }

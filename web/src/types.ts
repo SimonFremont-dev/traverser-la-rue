@@ -2,19 +2,169 @@ export interface Profile {
   id: number;
   name: string;
   email: string;
+  experiences: Experience[];
+  education: Education[];
+  projects: Project[];
+  custom_skills: CustomSkill[];
 }
 
+export interface Experience {
+  id: number;
+  profile_id: number;
+  title: string;
+  company: string;
+  location?: string;
+  start_date?: string;
+  end_date?: string;
+  description?: string;
+  include_in_export: boolean;
+  skills: SkillRef[];
+}
+
+export interface Education {
+  id: number;
+  profile_id: number;
+  institution: string;
+  degree: string;
+  field?: string;
+  start_date?: string;
+  end_date?: string;
+  description?: string;
+  include_in_export: boolean;
+  skills: SkillRef[];
+}
+
+export interface Project {
+  id: number;
+  profile_id: number;
+  name: string;
+  description?: string;
+  url?: string;
+  start_date?: string;
+  end_date?: string;
+  include_in_export: boolean;
+  skills: SkillRef[];
+}
+
+/** A skill linked to an experience, education or project. */
+export interface SkillRef {
+  id: number;
+  name: string;
+  source?: "db" | "custom";
+}
+
+/** A user-defined skill stored in SQLite, linkable to any item. */
+export interface CustomSkill {
+  id: number;
+  profile_id: number;
+  name: string;
+}
+
+/** A skill from the PostgreSQL skills dictionary. */
 export interface DbSkill {
+  id?: number;
   name: string;
   source?: { name?: string };
   type?: { name?: string };
 }
 
-export interface ProfileSkill {
-  skill_name?: string;
+export interface MatchResult {
+  matched: string[];
+  unmatched: string[];
+}
+
+export type EntityKind = "experience" | "education" | "project";
+
+export type EntityItem = Experience | Education | Project;
+
+export interface SelectedItem {
+  kind: EntityKind;
+  item: EntityItem;
+}
+
+// ---- request / response types ----
+
+export interface CreateProfileRequest {
+  name: string;
+  email: string;
+}
+
+export interface UpdateProfileRequest {
   name?: string;
-  proficiency?: string;
-  years_experience?: number;
+  email?: string;
+}
+
+export interface CreateExperienceRequest {
+  title: string;
+  company: string;
+  location?: string;
+  start_date?: string;
+  end_date?: string;
+  description?: string;
+}
+
+export interface UpdateExperienceRequest extends Partial<CreateExperienceRequest> {
+  include_in_export?: boolean;
+}
+
+export interface CreateEducationRequest {
+  institution: string;
+  degree: string;
+  field?: string;
+  start_date?: string;
+  end_date?: string;
+  description?: string;
+}
+
+export interface UpdateEducationRequest extends Partial<CreateEducationRequest> {
+  include_in_export?: boolean;
+}
+
+export interface CreateProjectRequest {
+  name: string;
+  description?: string;
+  url?: string;
+  start_date?: string;
+  end_date?: string;
+}
+
+export interface UpdateProjectRequest extends Partial<CreateProjectRequest> {
+  include_in_export?: boolean;
+}
+
+export type CreateItemRequest =
+  CreateExperienceRequest | CreateEducationRequest | CreateProjectRequest;
+
+export type UpdateItemRequest =
+  UpdateExperienceRequest | UpdateEducationRequest | UpdateProjectRequest;
+
+export interface LinkSkillRequest {
+  skill_name?: string;
+  skill_id?: number;
+  custom_skill_id?: number;
+}
+
+export interface CreateCustomSkillRequest {
+  name: string;
+}
+
+export interface MatchRequest {
+  profile_id: number;
+  keywords: string[];
+}
+
+export interface ExportRequest {
+  profile_id: number;
+}
+
+export interface ExportResult {
+  profile: { name: string; email: string };
+  sections: {
+    experiences: Experience[];
+    education: Education[];
+    projects: Project[];
+  };
+  exported_at?: string;
 }
 
 export interface Toast {

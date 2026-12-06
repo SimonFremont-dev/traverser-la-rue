@@ -483,3 +483,217 @@ footer {
     align-items: stretch;
   }
 }
+
+/* ---- 3-panel layout ---- */
+
+.app-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.panel {
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+
+.panel h2 {
+  color: #111827;
+  margin-bottom: 15px;
+  font-size: 1.4em;
+}
+
+.panel h3 {
+  color: #111827;
+  margin: 15px 0 8px;
+  font-size: 1.05em;
+}
+
+.job-offer-panel {
+  position: sticky;
+  top: 20px;
+}
+
+.skill-panel {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.skill-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.skill-panel-header h2 {
+  margin-bottom: 0;
+}
+
+/* ---- item cards (MainPanel) ---- */
+
+.item-section {
+  margin-bottom: 10px;
+}
+
+.item-card {
+  background: #f8fafc;
+  border: 2px solid var(--color-border);
+  border-radius: 8px;
+  padding: 12px 15px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.item-card:hover {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow);
+}
+
+.item-card.selected {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+.item-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.item-card-titles {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.item-subtitle {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.item-card-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.item-edit-form {
+  margin-top: 10px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 10px;
+}
+
+/* ---- skill tags ---- */
+
+.skill-tag {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+
+.skill-tag.matched {
+  background-color: #dcfce7;
+  color: var(--color-success-dark);
+  border: 1px solid var(--color-success);
+  font-weight: 600;
+}
+
+.tag-matched {
+  background-color: #dcfce7;
+  color: var(--color-success-dark);
+}
+
+.tag-unmatched {
+  background-color: #fee2e2;
+  color: var(--color-danger-dark);
+}
+
+/* ---- add forms ---- */
+
+.add-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 15px;
+  margin: 20px 0;
+}
+
+.add-form {
+  background: #f8fafc;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 15px;
+}
+
+.add-form h4 {
+  margin-bottom: 10px;
+  color: #111827;
+}
+
+.add-form .btn {
+  margin-top: 10px;
+}
+
+/* ---- skill panel lists ---- */
+
+.linked-skills,
+.db-skills {
+  list-style: none;
+  margin: 10px 0;
+}
+
+.linked-skill,
+.db-skill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.custom-badge {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.error-note {
+  color: var(--color-danger);
+  font-size: 14px;
+}
+
+.match-results {
+  margin-top: 15px;
+}
+
+@media (max-width: 1100px) {
+  .app-layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+
+  .skill-panel {
+    grid-column: 1 / -1;
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .app-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .job-offer-panel,
+  .skill-panel {
+    position: static;
+  }
+}

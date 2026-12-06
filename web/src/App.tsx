@@ -1,28 +1,33 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import { matchKeywordsWithSkills } from "./matching";
 import { LoadingOverlay, ToastMessage } from "./components/Feedback";
-import { ProfileModal } from "./components/ProfileModal";
-import { StepKeywords } from "./components/StepKeywords";
-import { StepLoadOffer } from "./components/StepLoadOffer";
-import { StepMatch } from "./components/StepMatch";
-import { StepResume } from "./components/StepResume";
-import type { DbSkill, Profile, ProfileSkill, Toast } from "./types";
-
-type Step = 1 | 2 | 3 | 4;
+import { JobOfferPanel } from "./components/JobOfferPanel";
+import { MainPanel } from "./components/MainPanel";
+import { SkillPanel } from "./components/SkillPanel";
+import type {
+  CreateEducationRequest,
+  CreateExperienceRequest,
+  CreateItemRequest,
+  CreateProjectRequest,
+  EntityKind,
+  MatchResult,
+  Profile,
+  SelectedItem,
+  Toast,
+  UpdateItemRequest,
+} from "./types";
 
 export default function App() {
-  const [step, setStep] = useState<Step>(1);
-  const [keywords, setKeywords] = useState<string[]>([]);
-  const [dbSkills, setDbSkills] = useState<DbSkill[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [profileId, setProfileId] = useState<number | null>(null);
-  const [profileSkills, setProfileSkills] = useState<ProfileSkill[]>([]);
-  const [resume, setResume] = useState("");
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [selected, setSelected] = useState<SelectedItem | null>(null);
+  const [keywords, setKeywords] = useState<string[]>([]);
+  const [matchResult, setMatchResult] = useState<MatchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("Processing...");
   const [toast, setToast] = useState<Toast | null>(null);
-  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
 
   const showToast = useCallback((message: string, kind: Toast["kind"]) => {
     setToast({ message, kind });
@@ -54,24 +59,167 @@ export default function App() {
     [showToast],
   );
 
+  const loadProfile = useCallback(async (id: number) => {
+    const full = await api.getProfile(id);
+    setProfile(full);
+    setSelected(null);
+  }, []);
+
   useEffect(() => {
     void (async () => {
       try {
-        setProfiles(await api.listProfiles());
-        setDbSkills(await api.listDbSkills());
+        const list = await api.listProfiles();
+        setProfiles(list);
+        if (list.length > 0) {
+          await loadProfile(list[0].id);
+        }
       } catch {
         // the app still works without the database
       }
     })();
-  }, []);
+  }, [loadProfile]);
 
-  const { matched, unmatched } = useMemo(
-    () => matchKeywordsWithSkills(keywords, dbSkills),
-    [keywords, dbSkills],
-  );
+  const refresh = useCallback(async () => {
+    if (profile) {
+      await loadProfile(profile.id);
+    }
+  }, [loadProfile, profile]);
 
-  const processOffer = (text: string) =>
-    run("Extracting keywords from job offer...", async () => {
+  const onSelectProfile = (id: number) =>
+    void run("Loading profile...", () => loadProfile(id));
+
+  const onProfileFieldChange = (field: "name" | "email", value: string) =>
+    setProfile((prev) => (prev ? { ...prev, [field]: value } : prev));
+
+  const onAddItem = (kind: EntityKind, body: CreateItemRequest) =>
+    void run("Adding item...", async () => {
+      if (!profile) {
+        throw new Error("Please select a profile first");
+      }
+      switch (kind) {
+        case "experience":
+          await api.createExperience(
+            profile.id,
+            body as CreateExperienceRequest,
+          );
+          break;
+        case "education":
+          await api.createEducation(profile.id, body as CreateEducationRequest);
+          break;
+        case "project":
+          await api.createProject(profile.id, body as CreateProjectRequest);
+          break;
+      }
+      await refresh();
+      showToast("Item added!", "info");
+    });
+
+  const onUpdateItem = (sel: SelectedItem, body: UpdateItemRequest) =>
+    void run("Updating item...", async () => {
+      if (!profile) {
+        throw new Error("Please select a profile first");
+      }
+      switch (sel.kind) {
+        case "experience":
+          await api.updateExperience(profile.id, sel.item.id, body);
+          break;
+        case "education":
+          await api.updateEducation(profile.id, sel.item.id, body);
+          break;
+        case "project":
+          await api.updateProject(profile.id, sel.item.id, body);
+          break;
+      }
+      await refresh();
+      showToast("Item updated!", "info");
+    });
+
+  const onDeleteItem = (sel: SelectedItem) =>
+    void run("Deleting item...", async () => {
+      if (!profile) {
+        throw new Error("Please select a profile first");
+      }
+      switch (sel.kind) {
+        case "experience":
+          await api.deleteExperience(profile.id, sel.item.id);
+          break;
+        case "education":
+          await api.deleteEducation(profile.id, sel.item.id);
+          break;
+        case "project":
+          await api.deleteProject(profile.id, sel.item.id);
+          break;
+      }
+      if (
+        selected &&
+        selected.kind === sel.kind &&
+        selected.item.id === sel.item.id
+      ) {
+        setSelected(null);
+      }
+      await refresh();
+      showToast("Item deleted!", "info");
+    });
+
+  const onToggleInclude = (sel: SelectedItem, include: boolean) =>
+    void run("Updating export selection...", async () => {
+      if (!profile) {
+        throw new Error("Please select a profile first");
+      }
+      switch (sel.kind) {
+        case "experience":
+          await api.updateExperience(profile.id, sel.item.id, {
+            include_in_export: include,
+          });
+          break;
+        case "education":
+          await api.updateEducation(profile.id, sel.item.id, {
+            include_in_export: include,
+          });
+          break;
+        case "project":
+          await api.updateProject(profile.id, sel.item.id, {
+            include_in_export: include,
+          });
+          break;
+      }
+      await refresh();
+    });
+
+  const onSave = () =>
+    void run("Saving profile...", async () => {
+      if (!profile) {
+        throw new Error("Please select a profile first");
+      }
+      await api.updateProfile(profile.id, {
+        name: profile.name,
+        email: profile.email,
+      });
+      showToast("Profile saved!", "info");
+    });
+
+  const onExport = () =>
+    void run("Exporting resume data...", async () => {
+      if (!profile) {
+        throw new Error("Please select a profile first");
+      }
+      const result = await api.exportResume({ profile_id: profile.id });
+      const blob = new Blob([JSON.stringify(result, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `resume-export-${profile.id}-${Date.now()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Resume data exported!", "info");
+    });
+
+  const onLoadOffer = (text: string) =>
+    void run("Extracting keywords from job offer...", async () => {
       if (!text) {
         throw new Error("Please provide job offer text");
       }
@@ -82,87 +230,62 @@ export default function App() {
         );
       }
       setKeywords(extracted);
-      setDbSkills(await api.listDbSkills());
-      setStep(2);
+      setMatchResult(null);
       showToast(`${extracted.length} keywords extracted!`, "info");
     });
 
-  const fetchUrl = (url: string, fillText: (text: string) => void) =>
-    run("Fetching URL content...", async () => {
+  const onFetchUrl = (url: string, fillText: (text: string) => void) =>
+    void run("Fetching URL content...", async () => {
       if (!url) {
         throw new Error("Please enter a URL");
       }
       if (url.includes("linkedin.com/jobs")) {
         throw new Error(
-          "LinkedIn URLs are protected by anti-scraping. Please copy the job description text and paste it directly below.",
+          "LinkedIn URLs are protected by anti-scraping. Please copy the job description text and paste it directly.",
         );
       }
       const content = await api.fetchUrl(url);
       fillText(content);
-      showToast('URL loaded! Click "Process Job Offer" to continue.', "info");
+      showToast('URL loaded! Click "Load" to extract keywords.', "info");
     });
 
-  const continueToMatch = () =>
-    run("Loading profiles and skills...", async () => {
-      setProfiles(await api.listProfiles());
-      setStep(3);
-    });
-
-  const selectProfile = (id: number | null) => {
-    setProfileId(id);
-    if (!id) {
-      setProfileSkills([]);
-      return;
-    }
-    void run("Loading profile skills...", async () => {
-      setProfileSkills(await api.listProfileSkills(id));
-    });
-  };
-
-  const addSkill = (keyword: string) =>
-    run(`Adding "${keyword}" to profile...`, async () => {
-      if (!profileId) {
+  const onMatch = () =>
+    void run("Matching skills against job offer...", async () => {
+      if (!profile) {
         throw new Error("Please select a profile first");
       }
-      await api.addProfileSkill(profileId, keyword);
-      setProfileSkills(await api.listProfileSkills(profileId));
-      showToast(`"${keyword}" added to your profile!`, "info");
-    });
-
-  const generate = () =>
-    run("Generating your resume...", async () => {
-      if (!profileId) {
-        throw new Error("Please select a profile first");
+      if (keywords.length === 0) {
+        throw new Error("Please load a job offer first");
       }
-      const text = await api.generateResume(profileId, keywords);
-      setResume(text);
-      setStep(4);
-      showToast("Resume generated! You can download or copy it.", "info");
+      const result = await api.match({
+        profile_id: profile.id,
+        keywords,
+      });
+      setMatchResult(result);
+      showToast(
+        `Matched ${result.matched.length} of ${keywords.length} keywords!`,
+        "info",
+      );
     });
 
-  const createProfile = (name: string, email: string) =>
-    run("Creating profile...", async () => {
-      if (!name) {
+  const createProfile = () =>
+    void run("Creating profile...", async () => {
+      if (!newName.trim()) {
         throw new Error("Please enter your name");
       }
-      if (!email || !email.includes("@")) {
+      if (!newEmail.includes("@")) {
         throw new Error("Please enter a valid email address");
       }
-      const profile = await api.createProfile(name, email);
+      const created = await api.createProfile({
+        name: newName.trim(),
+        email: newEmail.trim(),
+      });
       setProfiles(await api.listProfiles());
-      setShowProfileModal(false);
-      setProfileId(profile.id);
-      showToast(`Profile "${name}" created successfully!`, "info");
+      await loadProfile(created.id);
+      setNewName("");
+      setNewEmail("");
+      showToast(`Profile "${created.name}" created!`, "info");
     });
-
-  const startOver = () => {
-    setStep(1);
-    setKeywords([]);
-    setProfileSkills([]);
-    setProfileId(null);
-    setResume("");
-    showToast("Ready for a new job offer!", "info");
-  };
 
   return (
     <div className="container">
@@ -171,48 +294,67 @@ export default function App() {
         <p className="subtitle">Job Offer Processor &amp; Resume Generator</p>
       </header>
 
-      <ProfileModal
-        open={showProfileModal}
-        onClose={() => setShowProfileModal(false)}
-        onCreate={createProfile}
-      />
-
       <main>
-        <div className="profile-header">
-          <button
-            onClick={() => setShowProfileModal(true)}
-            className="btn btn-primary"
-          >
-            Create New Profile
-          </button>
-        </div>
+        <div className="app-layout">
+          <JobOfferPanel
+            matchResult={matchResult}
+            onLoad={onLoadOffer}
+            onFetchUrl={onFetchUrl}
+            onMatch={onMatch}
+          />
 
-        {step === 1 && (
-          <StepLoadOffer onProcess={processOffer} onFetchUrl={fetchUrl} />
-        )}
-        {step === 2 && (
-          <StepKeywords keywords={keywords} onContinue={continueToMatch} />
-        )}
-        {step === 3 && (
-          <StepMatch
-            profiles={profiles}
-            profileId={profileId}
-            onSelectProfile={selectProfile}
-            dbSkills={dbSkills}
-            profileSkills={profileSkills}
-            matched={matched}
-            unmatched={unmatched}
-            onAddSkill={addSkill}
-            onGenerate={generate}
-          />
-        )}
-        {step === 4 && (
-          <StepResume
-            resume={resume}
-            profileId={profileId}
-            onStartOver={startOver}
-          />
-        )}
+          {profile ? (
+            <MainPanel
+              profile={profile}
+              profiles={profiles}
+              selected={selected}
+              matchResult={matchResult}
+              onSelectProfile={onSelectProfile}
+              onProfileFieldChange={onProfileFieldChange}
+              onSelectItem={setSelected}
+              onAddItem={onAddItem}
+              onUpdateItem={onUpdateItem}
+              onDeleteItem={onDeleteItem}
+              onToggleInclude={onToggleInclude}
+              onSave={onSave}
+              onExport={onExport}
+            />
+          ) : (
+            <section className="panel main-panel">
+              <h2>Create your profile</h2>
+              <div className="input-group">
+                <label htmlFor="new-profile-name">Name:</label>
+                <input
+                  type="text"
+                  id="new-profile-name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                />
+              </div>
+              <div className="input-group">
+                <label htmlFor="new-profile-email">Email:</label>
+                <input
+                  type="email"
+                  id="new-profile-email"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                />
+              </div>
+              <button onClick={createProfile} className="btn btn-success">
+                Create Profile
+              </button>
+            </section>
+          )}
+
+          {profile && selected && (
+            <SkillPanel
+              profileId={profile.id}
+              selected={selected}
+              onClose={() => setSelected(null)}
+              onChanged={() => void refresh()}
+            />
+          )}
+        </div>
 
         <LoadingOverlay visible={loading} message={loadingMessage} />
         <ToastMessage toast={toast} />

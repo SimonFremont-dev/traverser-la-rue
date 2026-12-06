@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
@@ -155,6 +156,30 @@ func (r *SQLiteRepository) InitSchema() error {
 		UNIQUE(profile_id, name COLLATE NOCASE)
 	);
 
+	-- Projects table
+	CREATE TABLE IF NOT EXISTS projects (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		profile_id INTEGER NOT NULL,
+		name TEXT NOT NULL,
+		description TEXT,
+		start_date TEXT,
+		end_date TEXT,
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+	);
+
+	-- Entity skills (links skills to experience, education or project entries)
+	CREATE TABLE IF NOT EXISTS entity_skills (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		entity_type TEXT NOT NULL CHECK(entity_type IN ('experience', 'education', 'project')),
+		entity_id INTEGER NOT NULL,
+		skill_id INTEGER NOT NULL,
+		skill_source TEXT NOT NULL CHECK(skill_source IN ('db', 'custom')),
+		skill_name TEXT NOT NULL,
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(entity_type, entity_id, skill_id, skill_source)
+	);
+
 	-- Indexes
 	CREATE INDEX IF NOT EXISTS idx_profiles_email ON profiles(email);
 	CREATE INDEX IF NOT EXISTS idx_profile_skills_profile ON profile_skills(profile_id);
@@ -166,6 +191,8 @@ func (r *SQLiteRepository) InitSchema() error {
 	CREATE INDEX IF NOT EXISTS idx_resumes_profile ON resumes(profile_id);
 	CREATE INDEX IF NOT EXISTS idx_custom_skills_profile ON custom_skills(profile_id);
 	CREATE INDEX IF NOT EXISTS idx_custom_skills_name ON custom_skills(LOWER(name));
+	CREATE INDEX IF NOT EXISTS idx_projects_profile ON projects(profile_id);
+	CREATE INDEX IF NOT EXISTS idx_entity_skills_entity ON entity_skills(entity_type, entity_id);
 	`
 
 	_, err := r.db.Exec(schema)
@@ -247,11 +274,23 @@ func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 		}
 	}
 
+	// Insert projects
+	for _, proj := range profile.Projects {
+		_, err := tx.ExecContext(
+			context.Background(),
+			"INSERT INTO projects (profile_id, name, description, start_date, end_date) VALUES (?, ?, ?, ?, ?)",
+			profileID, proj.Name, proj.Description, proj.StartDate, proj.EndDate,
+		)
+		if err != nil {
+			return fmt.Errorf("failed to insert project: %w", err)
+		}
+	}
+
 	// Insert custom skills
 	for _, skill := range profile.CustomSkills {
 		_, err := tx.Exec(
 			"INSERT INTO custom_skills (profile_id, name, category, proficiency, years_experience) VALUES (?, ?, ?, ?, ?)",
-			profileID, skill.Name, skill.Category, skill.Proficiency, skill.YearsExperience,
+			profileID, skill.Name, skill.Category, nullableString(skill.Proficiency), skill.YearsExperience,
 		)
 		if err != nil {
 			return fmt.Errorf("failed to insert custom skill: %w", err)
@@ -259,6 +298,16 @@ func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 	}
 
 	return tx.Commit()
+}
+
+// nullableString returns nil for an empty string so CHECK constraints on
+// optional text columns are not violated, and the string otherwise.
+func nullableString(s string) any {
+	if s == "" {
+		return nil
+	}
+
+	return s
 }
 
 // GetProfile retrieves a profile by ID
@@ -331,6 +380,34 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 		profile.Education = append(profile.Education, edu)
 	}
 
+	// Get projects
+	rows, err = r.db.QueryContext(
+		context.Background(),
+		"SELECT id, name, description, start_date, end_date FROM projects WHERE profile_id = ?", id,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get projects: %w", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		//nolint:exhaustruct,exhaustruct_v5 // scanned field by field below
+		proj := models.Project{}
+
+		err = rows.Scan(&proj.ID, &proj.Name, &proj.Description, &proj.StartDate, &proj.EndDate)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan project: %w", err)
+		}
+
+		profile.Projects = append(profile.Projects, proj)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("failed to iterate projects: %w", err)
+	}
+
 	// Get custom skills
 	rows, err = r.db.Query(
 		"SELECT id, name, category, proficiency, years_experience, created_at FROM custom_skills WHERE profile_id = ?", id,
@@ -342,10 +419,45 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 
 	for rows.Next() {
 		skill := models.CustomSkill{}
-		if err := rows.Scan(&skill.ID, &skill.Name, &skill.Category, &skill.Proficiency, &skill.YearsExperience, &skill.CreatedAt); err != nil {
+
+		var category, proficiency sql.NullString
+
+		err := rows.Scan(&skill.ID, &skill.Name, &category, &proficiency, &skill.YearsExperience, &skill.CreatedAt)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan custom skill: %w", err)
 		}
+
+		skill.Category = category.String
+		skill.Proficiency = proficiency.String
 		profile.CustomSkills = append(profile.CustomSkills, skill)
+	}
+
+	// Attach linked skills to experiences, education and projects
+	for idx := range profile.Experience {
+		skills, err := r.GetEntitySkills("experience", profile.Experience[idx].ID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get experience skills: %w", err)
+		}
+
+		profile.Experience[idx].Skills = skills
+	}
+
+	for idx := range profile.Education {
+		skills, err := r.GetEntitySkills("education", profile.Education[idx].ID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get education skills: %w", err)
+		}
+
+		profile.Education[idx].Skills = skills
+	}
+
+	for idx := range profile.Projects {
+		skills, err := r.GetEntitySkills("project", profile.Projects[idx].ID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get project skills: %w", err)
+		}
+
+		profile.Projects[idx].Skills = skills
 	}
 
 	return profile, nil
@@ -416,6 +528,23 @@ func (r *SQLiteRepository) UpdateProfile(profile *models.Profile) error {
 		}
 	}
 
+	// Delete existing projects and re-insert
+	_, err = tx.ExecContext(context.Background(), "DELETE FROM projects WHERE profile_id = ?", profile.ID)
+	if err != nil {
+		return fmt.Errorf("failed to delete projects: %w", err)
+	}
+
+	for _, proj := range profile.Projects {
+		_, err := tx.ExecContext(
+			context.Background(),
+			"INSERT INTO projects (profile_id, name, description, start_date, end_date) VALUES (?, ?, ?, ?, ?)",
+			profile.ID, proj.Name, proj.Description, proj.StartDate, proj.EndDate,
+		)
+		if err != nil {
+			return fmt.Errorf("failed to insert project: %w", err)
+		}
+	}
+
 	// Delete existing custom skills and re-insert
 	_, err = tx.Exec("DELETE FROM custom_skills WHERE profile_id = ?", profile.ID)
 	if err != nil {
@@ -425,7 +554,7 @@ func (r *SQLiteRepository) UpdateProfile(profile *models.Profile) error {
 	for _, skill := range profile.CustomSkills {
 		_, err := tx.Exec(
 			"INSERT INTO custom_skills (profile_id, name, category, proficiency, years_experience) VALUES (?, ?, ?, ?, ?)",
-			profile.ID, skill.Name, skill.Category, skill.Proficiency, skill.YearsExperience,
+			profile.ID, skill.Name, skill.Category, nullableString(skill.Proficiency), skill.YearsExperience,
 		)
 		if err != nil {
 			return fmt.Errorf("failed to insert custom skill: %w", err)
@@ -611,13 +740,21 @@ func (r *SQLiteRepository) CheckCustomSkillExists(profileID int, skillName strin
 
 // AddCustomSkill adds a custom skill to a profile
 func (r *SQLiteRepository) AddCustomSkill(profileID int, skill *models.CustomSkill) error {
-	_, err := r.db.Exec(
+	result, err := r.db.ExecContext(
+		context.Background(),
 		"INSERT INTO custom_skills (profile_id, name, category, proficiency, years_experience) VALUES (?, ?, ?, ?, ?)",
-		profileID, skill.Name, skill.Category, skill.Proficiency, skill.YearsExperience,
+		profileID, skill.Name, skill.Category, nullableString(skill.Proficiency), skill.YearsExperience,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to add custom skill: %w", err)
 	}
+
+	id, err := result.LastInsertId()
+	if err != nil {
+		return fmt.Errorf("failed to get custom skill ID: %w", err)
+	}
+
+	skill.ID = int(id)
 	return nil
 }
 
@@ -635,11 +772,300 @@ func (r *SQLiteRepository) GetProfileCustomSkills(profileID int) ([]models.Custo
 
 	for rows.Next() {
 		skill := models.CustomSkill{}
-		if err := rows.Scan(&skill.ID, &skill.Name, &skill.Category, &skill.Proficiency, &skill.YearsExperience, &skill.CreatedAt); err != nil {
+
+		var category, proficiency sql.NullString
+
+		err := rows.Scan(&skill.ID, &skill.Name, &category, &proficiency, &skill.YearsExperience, &skill.CreatedAt)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan custom skill: %w", err)
 		}
+
+		skill.Category = category.String
+		skill.Proficiency = proficiency.String
 		skills = append(skills, skill)
 	}
 
 	return skills, nil
+}
+
+// --- Experience operations ---.
+
+// AddExperience adds a work experience to a profile.
+func (r *SQLiteRepository) AddExperience(profileID int, exp *models.ProfileExperience) error {
+	result, err := r.db.ExecContext(
+		context.Background(),
+		"INSERT INTO experience (profile_id, company, position, start_date, end_date, current, description) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?)",
+		profileID, exp.Company, exp.Position, exp.StartDate, exp.EndDate, exp.Current, exp.Description,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to add experience: %w", err)
+	}
+
+	id, err := result.LastInsertId()
+	if err != nil {
+		return fmt.Errorf("failed to get experience ID: %w", err)
+	}
+
+	exp.ID = int(id)
+
+	return nil
+}
+
+// UpdateExperience updates a work experience.
+func (r *SQLiteRepository) UpdateExperience(profileID int, exp *models.ProfileExperience) error {
+	_, err := r.db.ExecContext(
+		context.Background(),
+		"UPDATE experience SET company = ?, position = ?, start_date = ?, end_date = ?, current = ?, description = ? "+
+			"WHERE id = ? AND profile_id = ?",
+		exp.Company, exp.Position, exp.StartDate, exp.EndDate, exp.Current, exp.Description, exp.ID, profileID,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update experience: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteExperience deletes a work experience and its linked skills.
+func (r *SQLiteRepository) DeleteExperience(profileID, expID int) error {
+	return r.deleteEntityWithSkills("experience", expID, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(
+			context.Background(),
+			"DELETE FROM experience WHERE id = ? AND profile_id = ?",
+			expID, profileID,
+		)
+
+		return err //nolint:wrapcheck // wrapped by deleteEntityWithSkills
+	})
+}
+
+// --- Education operations ---.
+
+// AddEducation adds an education entry to a profile.
+func (r *SQLiteRepository) AddEducation(profileID int, edu *models.ProfileEducation) error {
+	result, err := r.db.ExecContext(
+		context.Background(),
+		"INSERT INTO education (profile_id, institution, degree, field_of_study, start_date, end_date, gpa) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?)",
+		profileID, edu.Institution, edu.Degree, edu.FieldOfStudy, edu.StartDate, edu.EndDate, edu.GPA,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to add education: %w", err)
+	}
+
+	id, err := result.LastInsertId()
+	if err != nil {
+		return fmt.Errorf("failed to get education ID: %w", err)
+	}
+
+	edu.ID = int(id)
+
+	return nil
+}
+
+// UpdateEducation updates an education entry.
+func (r *SQLiteRepository) UpdateEducation(profileID int, edu *models.ProfileEducation) error {
+	_, err := r.db.ExecContext(
+		context.Background(),
+		"UPDATE education SET institution = ?, degree = ?, field_of_study = ?, start_date = ?, end_date = ?, gpa = ? "+
+			"WHERE id = ? AND profile_id = ?",
+		edu.Institution, edu.Degree, edu.FieldOfStudy, edu.StartDate, edu.EndDate, edu.GPA, edu.ID, profileID,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update education: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteEducation deletes an education entry and its linked skills.
+func (r *SQLiteRepository) DeleteEducation(profileID, eduID int) error {
+	return r.deleteEntityWithSkills("education", eduID, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(
+			context.Background(),
+			"DELETE FROM education WHERE id = ? AND profile_id = ?",
+			eduID, profileID,
+		)
+
+		return err //nolint:wrapcheck // wrapped by deleteEntityWithSkills
+	})
+}
+
+// --- Project operations ---.
+
+// AddProject adds a project to a profile.
+func (r *SQLiteRepository) AddProject(profileID int, project *models.Project) error {
+	result, err := r.db.ExecContext(
+		context.Background(),
+		"INSERT INTO projects (profile_id, name, description, start_date, end_date) VALUES (?, ?, ?, ?, ?)",
+		profileID, project.Name, project.Description, project.StartDate, project.EndDate,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to add project: %w", err)
+	}
+
+	id, err := result.LastInsertId()
+	if err != nil {
+		return fmt.Errorf("failed to get project ID: %w", err)
+	}
+
+	project.ID = int(id)
+
+	return nil
+}
+
+// UpdateProject updates a project.
+func (r *SQLiteRepository) UpdateProject(profileID int, project *models.Project) error {
+	_, err := r.db.ExecContext(
+		context.Background(),
+		"UPDATE projects SET name = ?, description = ?, start_date = ?, end_date = ? WHERE id = ? AND profile_id = ?",
+		project.Name, project.Description, project.StartDate, project.EndDate, project.ID, profileID,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update project: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteProject deletes a project and its linked skills.
+func (r *SQLiteRepository) DeleteProject(profileID, projectID int) error {
+	return r.deleteEntityWithSkills("project", projectID, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(
+			context.Background(),
+			"DELETE FROM projects WHERE id = ? AND profile_id = ?",
+			projectID, profileID,
+		)
+
+		return err //nolint:wrapcheck // wrapped by deleteEntityWithSkills
+	})
+}
+
+// --- Entity skill links ---.
+
+// LinkSkillToEntity links a skill (db or custom) to an experience, education or project.
+func (r *SQLiteRepository) LinkSkillToEntity(entityType string, entityID int, skill models.SkillRef) error {
+	source := skill.Source
+	if source == "" {
+		source = "db"
+	}
+
+	_, err := r.db.ExecContext(
+		context.Background(),
+		"INSERT OR IGNORE INTO entity_skills (entity_type, entity_id, skill_id, skill_source, skill_name) "+
+			"VALUES (?, ?, ?, ?, ?)",
+		entityType, entityID, skill.ID, source, skill.Name,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to link skill to entity: %w", err)
+	}
+
+	return nil
+}
+
+// UnlinkSkillFromEntity removes a skill link from an experience, education or project.
+func (r *SQLiteRepository) UnlinkSkillFromEntity(entityType string, entityID, skillID int, source string) error {
+	if source == "" {
+		source = "db"
+	}
+
+	_, err := r.db.ExecContext(
+		context.Background(),
+		"DELETE FROM entity_skills WHERE entity_type = ? AND entity_id = ? AND skill_id = ? AND skill_source = ?",
+		entityType, entityID, skillID, source,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to unlink skill from entity: %w", err)
+	}
+
+	return nil
+}
+
+// GetEntitySkills returns the skills linked to an experience, education or project.
+func (r *SQLiteRepository) GetEntitySkills(entityType string, entityID int) ([]models.SkillRef, error) {
+	var skills []models.SkillRef
+
+	rows, err := r.db.QueryContext(
+		context.Background(),
+		"SELECT skill_id, skill_source, skill_name FROM entity_skills WHERE entity_type = ? AND entity_id = ? "+
+			"ORDER BY skill_name",
+		entityType, entityID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get entity skills: %w", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		//nolint:exhaustruct,exhaustruct_v5 // scanned field by field below
+		skill := models.SkillRef{}
+
+		err = rows.Scan(&skill.ID, &skill.Source, &skill.Name)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan entity skill: %w", err)
+		}
+
+		skills = append(skills, skill)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("failed to iterate entity skills: %w", err)
+	}
+
+	return skills, nil
+}
+
+// --- Custom skill operations ---.
+
+// DeleteCustomSkill deletes a custom skill from a profile.
+func (r *SQLiteRepository) DeleteCustomSkill(profileID, skillID int) error {
+	_, err := r.db.ExecContext(
+		context.Background(),
+		"DELETE FROM custom_skills WHERE id = ? AND profile_id = ?",
+		skillID, profileID,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to delete custom skill: %w", err)
+	}
+
+	return nil
+}
+
+// deleteEntityWithSkills deletes an entity's skill links and the entity itself
+// in a single transaction.
+func (r *SQLiteRepository) deleteEntityWithSkills(
+	entityType string,
+	entityID int,
+	deleteEntity func(tx *sql.Tx) error,
+) error {
+	txn, err := r.db.BeginTx(context.Background(), nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+
+	defer func() { _ = txn.Rollback() }()
+
+	_, err = txn.ExecContext(
+		context.Background(),
+		"DELETE FROM entity_skills WHERE entity_type = ? AND entity_id = ?",
+		entityType, entityID,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to delete entity skills: %w", err)
+	}
+
+	err = deleteEntity(txn)
+	if err != nil {
+		return fmt.Errorf("failed to delete %s: %w", entityType, err)
+	}
+
+	err = txn.Commit()
+	if err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	return nil
 }

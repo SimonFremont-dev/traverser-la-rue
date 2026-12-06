@@ -49,6 +49,16 @@ type SkillWithDetails struct {
 	UpdatedAt   string `json:"updated_at,omitempty"`
 }
 
+// SkillRef represents a reference to a skill attached to a profile entity
+// (experience, education or project). Source is "db" for skills from the
+// standardized dictionary (PostgreSQL) or "custom" for user-defined skills
+// stored in SQLite.
+type SkillRef struct {
+	ID     int    `json:"id"`
+	Name   string `json:"name"`
+	Source string `json:"source"` // "db" | "custom"
+}
+
 // Profile represents personal data stored in SQLite
 type Profile struct {
 	ID           int                 `json:"id"`
@@ -58,6 +68,7 @@ type Profile struct {
 	CustomSkills []CustomSkill       `json:"custom_skills,omitempty"`
 	Experience   []ProfileExperience `json:"experience"`
 	Education    []ProfileEducation  `json:"education"`
+	Projects     []Project           `json:"projects"`
 	CreatedAt    string              `json:"created_at,omitempty"`
 	UpdatedAt    string              `json:"updated_at,omitempty"`
 }
@@ -83,24 +94,43 @@ type ProfileSkill struct {
 
 // ProfileExperience represents work experience
 type ProfileExperience struct {
-	ID          int    `json:"id"`
-	Company     string `json:"company"`
-	Position    string `json:"position"`
-	StartDate   string `json:"start_date"`
-	EndDate     string `json:"end_date,omitempty"`
-	Current     bool   `json:"current"`
-	Description string `json:"description,omitempty"`
+	ID       int    `json:"id"`
+	Company  string `json:"company"`
+	Position string `json:"position"`
+	//nolint:tagliatelle // snake_case is the API contract
+	StartDate string `json:"start_date"`
+	//nolint:tagliatelle // snake_case is the API contract
+	EndDate     string     `json:"end_date,omitempty"`
+	Current     bool       `json:"current"`
+	Description string     `json:"description,omitempty"`
+	Skills      []SkillRef `json:"skills,omitempty"`
 }
 
 // ProfileEducation represents education history
 type ProfileEducation struct {
-	ID           int     `json:"id"`
-	Institution  string  `json:"institution"`
-	Degree       string  `json:"degree"`
-	FieldOfStudy string  `json:"field_of_study,omitempty"`
-	StartDate    string  `json:"start_date,omitempty"`
-	EndDate      string  `json:"end_date,omitempty"`
-	GPA          float64 `json:"gpa,omitempty"`
+	ID          int    `json:"id"`
+	Institution string `json:"institution"`
+	Degree      string `json:"degree"`
+	//nolint:tagliatelle // snake_case is the API contract
+	FieldOfStudy string `json:"field_of_study,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	StartDate string `json:"start_date,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	EndDate string     `json:"end_date,omitempty"`
+	GPA     float64    `json:"gpa,omitempty"`
+	Skills  []SkillRef `json:"skills,omitempty"`
+}
+
+// Project represents a personal or professional project.
+type Project struct {
+	ID          int    `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	StartDate string `json:"start_date,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	EndDate string     `json:"end_date,omitempty"`
+	Skills  []SkillRef `json:"skills,omitempty"`
 }
 
 // JobOffer represents a job offer to match against
@@ -159,8 +189,11 @@ type MatchedSkill struct {
 
 // MatchResponse contains matching results
 type MatchResponse struct {
-	Profile           *Profile            `json:"profile"`
-	MatchedSkills     []MatchedSkill      `json:"matched_skills"`
+	Profile *Profile `json:"profile"`
+	//nolint:tagliatelle // snake_case is the API contract
+	MatchedSkills []MatchedSkill `json:"matched_skills"`
+	//nolint:tagliatelle // snake_case is the API contract
+	CommonSkills      []SkillRef          `json:"common_skills,omitempty"`
 	UnmatchedKeywords []string            `json:"unmatched_keywords"`
 	MissingSkills     []StandardizedSkill `json:"missing_skills"`
 	Suggestions       []string            `json:"suggestions,omitempty"`
@@ -183,6 +216,29 @@ type ResumeGenerationRequest struct {
 	JobOfferID       int      `json:"job_offer_id,omitempty"`
 	Keywords         []string `json:"keywords,omitempty"`
 	IncludeUnmatched bool     `json:"include_unmatched,omitempty"`
+}
+
+// ExportRequest represents a request to export selected profile sections
+// into resume content. A nil selection slice means "all entries of the
+// section"; an empty non-nil slice means "none".
+type ExportRequest struct {
+	//nolint:tagliatelle // snake_case is the API contract
+	ProfileID int `json:"profile_id"`
+	//nolint:tagliatelle // snake_case is the API contract
+	SelectedExperienceIDs []int `json:"selected_experience_ids,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	SelectedEducationIDs []int `json:"selected_education_ids,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	SelectedProjectIDs []int    `json:"selected_project_ids,omitempty"`
+	Keywords           []string `json:"keywords,omitempty"`
+}
+
+// ExportResponse contains the exported content ordered by experience,
+// education and projects in separate sections.
+type ExportResponse struct {
+	//nolint:tagliatelle // snake_case is the API contract
+	ProfileID int    `json:"profile_id"`
+	Content   string `json:"content"`
 }
 
 // Resume represents the generated resume
