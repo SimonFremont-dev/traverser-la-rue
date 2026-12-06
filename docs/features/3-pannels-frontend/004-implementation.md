@@ -3,6 +3,7 @@
 Executed as two parallel workstreams (backend / frontend) per tasks 001-004.
 
 ## Backend (internal/)
+
 - `internal/models/models.go` — added `Project`, `SkillRef`, `ExportRequest`/`ExportResponse`; `Profile` gained `projects[]`; `ProfileExperience`/`ProfileEducation` gained `skills[]`; `MatchResponse` gained `common_skills`
 - `internal/repository/sqlite_repository.go` — new `projects` and `entity_skills` tables + indexes; CRUD for experiences/education/projects/custom-skills; `LinkSkillToEntity`/`UnlinkSkillFromEntity`/`GetEntitySkills`; nested `GetProfile`; cascade delete of skill links in a transaction; fixed latent CHECK-constraint bug on empty proficiency
 - `internal/service/service.go` — `GetProfile`, entity CRUD passthroughs, `CreateCustomSkill`/`DeleteCustomSkill`, `SearchSkills`, `common_skills` computation in `MatchProfileToKeywords`, `ExportResume` (EXPERIENCE -> EDUCATION -> PROJECTS sections, honoring selections)
@@ -10,6 +11,7 @@ Executed as two parallel workstreams (backend / frontend) per tasks 001-004.
 - Tests: `internal/api/handlers_test.go`, `internal/repository/sqlite_repository_test.go`, `internal/service/service_test.go`
 
 ## Frontend (web/src/)
+
 - `App.tsx` — reworked to CSS-grid 3-column layout; removed 4-step wizard
 - `components/MainPanel.tsx` — profile name/email, profile switcher, clickable item cards with inline edit/delete, three add-forms, Save + Export buttons, include-in-export checkboxes, highlighted matched skill tags
 - `components/SkillPanel.tsx` — searchable PostgreSQL skills, add-to-link, custom skill creation + link, linked skills with remove, close button

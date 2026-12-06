@@ -20,6 +20,7 @@ All commit messages MUST follow the [Conventional Commits](https://www.conventio
 ### Types
 
 The following types MUST be used:
+
 - `feat`: A new feature
 - `fix`: A bug fix
 - `docs`: Documentation only changes
@@ -92,6 +93,7 @@ All branches MUST follow the [Conventional Branch](https://conventionalbranch.or
 ### Types
 
 Use the same types as commit messages:
+
 - `feat/`: New features
 - `fix/`: Bug fixes
 - `docs/`: Documentation updates
@@ -226,23 +228,25 @@ gh pr checks <number>
 
 ## Violations to Catch in Review
 
-❌ Commit message doesn't follow conventional commits format  
-❌ Branch name doesn't follow conventional branch format  
-❌ Direct push to main branch  
-❌ PR not created as draft  
-❌ PR without description or commit list  
-❌ Multiple features in one PR  
-❌ PR targets wrong branch  
+❌ Commit message doesn't follow conventional commits format
+❌ Branch name doesn't follow conventional branch format
+❌ Direct push to main branch
+❌ PR not created as draft
+❌ PR without description or commit list
+❌ Multiple features in one PR
+❌ PR targets wrong branch
 
 ## Enforcement
 
 These conventions are **always-on** and enforced by:
+
 - **Pre-commit hook**: Validates commit messages
 - **Pre-push hook**: Validates branch names
 - **CI gates**: Validates both in `pre-checks` gate
 - **Code reviews**: Manual validation during PR review
 
 See:
+
 - `.rules/pre-commit.md` for commit hook configuration
 - `.rules/pre-push.md` for branch hook configuration
 - `.rules/ci-gates.md` for CI gate definitions

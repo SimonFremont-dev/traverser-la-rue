@@ -6,18 +6,18 @@ and define the basic workflow of the app.
 ## General definitions
 
 - User information: user information is composed of multiple interdependant
-concepts
-	- names
-	- experience: list of professional experience with possibly:
-		- dates of begining and end
-		- a compagny
-		- a list of **skills**
-	- personnal projects: list of professional projects with possibly:
-		- a date of begining and end
-		- a list of **skills**
-	- education: a list of education with:
-		- name of the school, diploma or certification
-		- a list of **skills**
+  concepts
+  - names
+  - experience: list of professional experience with possibly:
+    - dates of begining and end
+    - a compagny
+    - a list of **skills**
+  - personnal projects: list of professional projects with possibly:
+    - a date of begining and end
+    - a list of **skills**
+  - education: a list of education with:
+    - name of the school, diploma or certification
+    - a list of **skills**
 
 ## 1 - main pannel
 
@@ -64,6 +64,3 @@ to load the offer.
 Once the offer is loaded then the user can press
 a button to match his informations with the job
 offer.
-
-
-

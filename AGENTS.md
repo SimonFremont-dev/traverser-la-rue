@@ -8,7 +8,7 @@ This project was scaffolded from the Tools library
 - Language: go. Layout, lint config, Makefile targets and pipeline come
   from the Tools templates — do not invent parallel conventions.
 - All commands go through the Makefile: `make setup run test lint fmt-check
-  security build docker-build k8s-deploy lint-report` (see `make help`-style
+security build docker-build k8s-deploy lint-report` (see `make help`-style
   targets in the Makefile; per-language commands in `Makefile.lang`).
 - CI/CD: see `PIPELINE.md`. The merge gates are the jobs of
   `.github/workflows/ci.yml`; never weaken them.
@@ -57,18 +57,21 @@ the workflow:
 
 ```markdown
 ## Project Setup
+
 - **Initialize Git**: yes/no
 - **Git Enabled**: yes/no
 - **Main Branch**: main (or custom)
 
 ## Git Workflow (if Git Enabled = yes)
-- **Branch naming**: conventional commits (feat/*, fix/*, refactor/*, docs/*, chore/*)
+
+- **Branch naming**: conventional commits (feat/_, fix/_, refactor/_, docs/_, chore/*)
 - **Pull request target**: main (or custom)
 - **Features create branches**: yes - Each feature creates its own branch
 - **PR review required**: yes - All PRs must be reviewed before merging
 ```
 
 **When `Git Enabled = yes`:**
+
 - `setup-project` initializes git with `--git` flag
 - `feature-spec` creates a new branch for each feature
 - `commit` commits to the current (feature) branch
@@ -76,6 +79,7 @@ the workflow:
 - **All PRs must be reviewed and approved before merging**
 
 **When `Git Enabled = no`:**
+
 - No git operations are performed
 - All work happens on the current branch
 - No PRs are created automatically
@@ -83,12 +87,14 @@ the workflow:
 ## Rules vs Skills
 
 ### Rules (`.rules/`)
+
 - **Always-on**: Enforced continuously, not just during specific steps
 - **Conventions**: Define HOW things should be done
 - **Enforcement**: Via hooks, CI gates, and code reviews
 - **Examples**: clean-architecture, clean-code, tdd, git-conventions, ci-gates
 
 ### Skills (`.vibe/skills/`)
+
 - **Process-driven**: Define WHAT steps to take and WHEN
 - **Workflow**: Guide through specific tasks
 - **Invocation**: Can be user-invocable or model-only
@@ -119,6 +125,7 @@ in `.rules/`. They exist to allow other skills to load them when needed.
 ## Workflows
 
 ### Project Setup Flow (run once)
+
 ```
 1. project-spec     → docs/001-project-spec.md   (global context + git settings)
 2. setup-project    → docs/002-setup.md           (scaffold project)
@@ -136,6 +143,7 @@ If `Git Enabled = yes`, the project will have git initialized and be ready for
 feature development with branches and PRs.
 
 ### Feature Development Flow (run per feature)
+
 ```
 1. feature-spec     → docs/features/<feature>/001-spec.md + git branch (if enabled)
 2. design           → docs/features/<feature>/002-design.md
@@ -147,6 +155,7 @@ feature development with branches and PRs.
 ```
 
 Use `orchestrate` skill to run this flow, which will automatically:
+
 - Detect existing `docs/001-project-spec.md`
 - Check git settings
 - Create feature branch if git enabled
@@ -177,7 +186,7 @@ When `Git Enabled = yes`:
    ```bash
    # Return to previous branch
    git checkout <previous-branch>
-   
+
    # Optionally delete feature branch
    git branch -d <feature-branch>
    ```
@@ -185,6 +194,7 @@ When `Git Enabled = yes`:
 ## Important: The Project Spec is the Single Source of Truth
 
 All feature specifications **must reference** `docs/001-project-spec.md` for:
+
 - Language and framework conventions
 - Database configuration
 - Quality gates and testing requirements
@@ -213,13 +223,16 @@ This ensures consistency across all features in the project.
 ## Git Configuration Reference
 
 ### Enable Git for a Project
+
 In `docs/001-project-spec.md`:
+
 ```markdown
 - **Git Enabled**: yes
 - **Main Branch**: main
 ```
 
 ### Branch Naming Conventions
+
 - `feat/<feature-name>` - New features
 - `fix/<issue-name>` - Bug fixes
 - `refactor/<description>` - Code refactoring
@@ -227,6 +240,7 @@ In `docs/001-project-spec.md`:
 - `chore/<description>` - Maintenance tasks
 
 ### PR Requirements
+
 - ✅ All PRs are created as **draft** by default
 - ✅ PRs must be **reviewed and approved** before merging
 - ✅ All **CI gates must pass** before merge
@@ -234,6 +248,7 @@ In `docs/001-project-spec.md`:
 - ✅ PR contains **commit list** and **verification results**
 
 ### Git Commands
+
 ```bash
 # Check current branch
 git branch --show-current
