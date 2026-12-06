@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -122,9 +123,71 @@ func (s *Service) MatchProfileToKeywords(profileID int, keywords []string) (*mod
 	return &models.MatchResponse{
 		Profile:           profile,
 		MatchedSkills:     matchedSkills,
+		CommonSkills:      commonSkills(profile, keywords),
 		UnmatchedKeywords: unmatchedKeywords,
 		MissingSkills:     missingSkills,
 	}, nil
+}
+
+// commonSkills returns the profile skills (dictionary, custom and entity-linked)
+// whose name matches one of the given keywords (case-insensitive).
+func commonSkills(profile *models.Profile, keywords []string) []models.SkillRef {
+	if len(keywords) == 0 {
+		return nil
+	}
+
+	keywordSet := make(map[string]bool, len(keywords))
+	for _, kw := range keywords {
+		keywordSet[strings.ToLower(kw)] = true
+	}
+
+	var result []models.SkillRef
+
+	seen := make(map[models.SkillRef]bool)
+
+	for _, ref := range profileSkillRefs(profile) {
+		if keywordSet[strings.ToLower(ref.Name)] && !seen[ref] {
+			seen[ref] = true
+
+			result = append(result, ref)
+		}
+	}
+
+	return result
+}
+
+// profileSkillRefs collects every skill reference of a profile: dictionary
+// skills, custom skills and the skills linked to experiences, education and
+// projects.
+func profileSkillRefs(profile *models.Profile) []models.SkillRef {
+	var refs []models.SkillRef
+
+	for _, skill := range profile.Skills {
+		refs = append(refs, models.SkillRef{ID: skill.SkillID, Name: skill.SkillName, Source: "db"})
+	}
+
+	for _, skill := range profile.CustomSkills {
+		refs = append(refs, models.SkillRef{ID: skill.ID, Name: skill.Name, Source: "custom"})
+	}
+
+	linked := make([][]models.SkillRef, 0, len(profile.Experience)+len(profile.Education)+len(profile.Projects))
+	for _, exp := range profile.Experience {
+		linked = append(linked, exp.Skills)
+	}
+
+	for _, edu := range profile.Education {
+		linked = append(linked, edu.Skills)
+	}
+
+	for _, proj := range profile.Projects {
+		linked = append(linked, proj.Skills)
+	}
+
+	for _, skills := range linked {
+		refs = append(refs, skills...)
+	}
+
+	return refs
 }
 
 // AddMissingSkill adds a skill to a profile after user confirmation
@@ -330,4 +393,355 @@ func (s *Service) CreateProfile(profile *models.Profile) error {
 // UpdateProfile updates a profile in SQLite
 func (s *Service) UpdateProfile(profile *models.Profile) error {
 	return s.repo.UpdateProfile(profile)
+}
+
+// Service-level constants for export and search.
+const (
+	// searchSkillsLimit caps the number of dictionary skills returned by a search.
+	searchSkillsLimit = 20
+	// sectionRuleLength is the length of the separator line between export sections.
+	sectionRuleLength = 50
+)
+
+// errSkillAlreadyExists is returned when creating a custom skill that already exists.
+var errSkillAlreadyExists = errors.New("skill already exists")
+
+// wrapRepoOp wraps a repository operation error with the operation name.
+func wrapRepoOp(op string, err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return fmt.Errorf("%s: %w", op, err)
+}
+
+// GetProfile returns the full profile with nested experiences, education,
+// projects, custom skills and their linked skills.
+func (s *Service) GetProfile(profileID int) (*models.Profile, error) {
+	profile, err := s.repo.GetProfile(profileID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get profile: %w", err)
+	}
+
+	return profile, nil
+}
+
+// --- Experience operations ---.
+
+// AddExperience adds a work experience to a profile.
+func (s *Service) AddExperience(profileID int, exp *models.ProfileExperience) error {
+	return wrapRepoOp("failed to add experience", s.repo.AddExperience(profileID, exp))
+}
+
+// UpdateExperience updates a work experience.
+func (s *Service) UpdateExperience(profileID int, exp *models.ProfileExperience) error {
+	return wrapRepoOp("failed to update experience", s.repo.UpdateExperience(profileID, exp))
+}
+
+// DeleteExperience deletes a work experience.
+func (s *Service) DeleteExperience(profileID, expID int) error {
+	return wrapRepoOp("failed to delete experience", s.repo.DeleteExperience(profileID, expID))
+}
+
+// --- Education operations ---.
+
+// AddEducation adds an education entry to a profile.
+func (s *Service) AddEducation(profileID int, edu *models.ProfileEducation) error {
+	return wrapRepoOp("failed to add education", s.repo.AddEducation(profileID, edu))
+}
+
+// UpdateEducation updates an education entry.
+func (s *Service) UpdateEducation(profileID int, edu *models.ProfileEducation) error {
+	return wrapRepoOp("failed to update education", s.repo.UpdateEducation(profileID, edu))
+}
+
+// DeleteEducation deletes an education entry.
+func (s *Service) DeleteEducation(profileID, eduID int) error {
+	return wrapRepoOp("failed to delete education", s.repo.DeleteEducation(profileID, eduID))
+}
+
+// --- Project operations ---.
+
+// AddProject adds a project to a profile.
+func (s *Service) AddProject(profileID int, project *models.Project) error {
+	return wrapRepoOp("failed to add project", s.repo.AddProject(profileID, project))
+}
+
+// UpdateProject updates a project.
+func (s *Service) UpdateProject(profileID int, project *models.Project) error {
+	return wrapRepoOp("failed to update project", s.repo.UpdateProject(profileID, project))
+}
+
+// DeleteProject deletes a project.
+func (s *Service) DeleteProject(profileID, projectID int) error {
+	return wrapRepoOp("failed to delete project", s.repo.DeleteProject(profileID, projectID))
+}
+
+// --- Entity skill links ---.
+
+// LinkEntitySkill links a skill to an experience, education or project.
+func (s *Service) LinkEntitySkill(entityType string, entityID int, skill models.SkillRef) error {
+	return wrapRepoOp("failed to link skill", s.repo.LinkSkillToEntity(entityType, entityID, skill))
+}
+
+// UnlinkEntitySkill removes a skill link from an experience, education or project.
+func (s *Service) UnlinkEntitySkill(entityType string, entityID, skillID int, source string) error {
+	return wrapRepoOp("failed to unlink skill", s.repo.UnlinkSkillFromEntity(entityType, entityID, skillID, source))
+}
+
+// --- Custom skills ---.
+
+// CreateCustomSkill creates a custom skill for a profile.
+func (s *Service) CreateCustomSkill(profileID int, skill *models.CustomSkill) error {
+	exists, err := s.repo.CheckCustomSkillExists(profileID, skill.Name)
+	if err != nil {
+		return fmt.Errorf("failed to check skill: %w", err)
+	}
+
+	if exists {
+		return errSkillAlreadyExists
+	}
+
+	err = s.repo.AddCustomSkill(profileID, skill)
+	if err != nil {
+		return fmt.Errorf("failed to add custom skill: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteCustomSkill deletes a custom skill from a profile.
+func (s *Service) DeleteCustomSkill(profileID, skillID int) error {
+	return wrapRepoOp("failed to delete custom skill", s.repo.DeleteCustomSkill(profileID, skillID))
+}
+
+// --- Skills search ---.
+
+// SearchSkills searches the standardized skills dictionary (PostgreSQL).
+// Returns an empty result when no SQL repository is configured.
+func (s *Service) SearchSkills(query string) ([]models.SkillWithDetails, error) {
+	if s.sqlRepo == nil {
+		return []models.SkillWithDetails{}, nil
+	}
+
+	skillRepo := repository.NewSkillSQLRepository(s.sqlRepo.DB())
+
+	//nolint:exhaustruct,exhaustruct_v5 // only search and limit are relevant here
+	filter := &models.SkillFilter{
+		Search: query,
+		Limit:  searchSkillsLimit,
+	}
+
+	skills, err := skillRepo.SearchSkills(filter)
+	if err != nil {
+		return nil, fmt.Errorf("failed to search skills: %w", err)
+	}
+
+	result := make([]models.SkillWithDetails, len(skills))
+
+	for idx, skill := range skills {
+		if skill != nil {
+			result[idx] = *skill
+		}
+	}
+
+	return result, nil
+}
+
+// --- Export ---.
+
+// ExportResume builds resume content from the selected profile sections,
+// ordered by experience, education and projects in separate sections.
+// A nil selection slice includes all entries of the section; an empty
+// non-nil slice includes none.
+func (s *Service) ExportResume(req *models.ExportRequest) (*models.ExportResponse, error) {
+	profile, err := s.repo.GetProfile(req.ProfileID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get profile: %w", err)
+	}
+
+	var builder strings.Builder
+
+	fmt.Fprintf(&builder, "Name: %s\n", profile.Name)
+	fmt.Fprintf(&builder, "Email: %s\n", profile.Email)
+	builder.WriteString("\n")
+
+	writeExperienceSection(&builder, filterExperiences(profile.Experience, req.SelectedExperienceIDs))
+	writeEducationSection(&builder, filterEducation(profile.Education, req.SelectedEducationIDs))
+	writeProjectsSection(&builder, filterProjects(profile.Projects, req.SelectedProjectIDs))
+
+	if len(req.Keywords) > 0 {
+		writeMatchedKeywordsSection(&builder, commonSkills(profile, req.Keywords))
+	}
+
+	return &models.ExportResponse{
+		ProfileID: req.ProfileID,
+		Content:   builder.String(),
+	}, nil
+}
+
+// writeExperienceSection writes the EXPERIENCE section.
+func writeExperienceSection(builder *strings.Builder, experiences []models.ProfileExperience) {
+	writeSectionRule(builder, "EXPERIENCE")
+
+	for _, exp := range experiences {
+		fmt.Fprintf(builder, "\n%s at %s\n", exp.Position, exp.Company)
+		fmt.Fprintf(builder, "  %s - %s\n", exp.StartDate, endDateOrCurrent(exp.EndDate, exp.Current))
+
+		if exp.Description != "" {
+			fmt.Fprintf(builder, "  %s\n", exp.Description)
+		}
+
+		writeSkillRefs(builder, exp.Skills)
+	}
+
+	builder.WriteString("\n")
+}
+
+// writeEducationSection writes the EDUCATION section.
+func writeEducationSection(builder *strings.Builder, education []models.ProfileEducation) {
+	writeSectionRule(builder, "EDUCATION")
+
+	for _, edu := range education {
+		fmt.Fprintf(builder, "\n%s in %s\n", edu.Degree, edu.FieldOfStudy)
+		fmt.Fprintf(builder, "  %s, %s - %s\n", edu.Institution, edu.StartDate, edu.EndDate)
+		writeSkillRefs(builder, edu.Skills)
+	}
+
+	builder.WriteString("\n")
+}
+
+// writeProjectsSection writes the PROJECTS section.
+func writeProjectsSection(builder *strings.Builder, projects []models.Project) {
+	writeSectionRule(builder, "PROJECTS")
+
+	for _, proj := range projects {
+		fmt.Fprintf(builder, "\n%s\n", proj.Name)
+
+		if proj.StartDate != "" || proj.EndDate != "" {
+			fmt.Fprintf(builder, "  %s - %s\n", proj.StartDate, proj.EndDate)
+		}
+
+		if proj.Description != "" {
+			fmt.Fprintf(builder, "  %s\n", proj.Description)
+		}
+
+		writeSkillRefs(builder, proj.Skills)
+	}
+
+	builder.WriteString("\n")
+}
+
+// writeMatchedKeywordsSection writes the MATCHED KEYWORDS section when the
+// profile shares skills with the given keywords.
+func writeMatchedKeywordsSection(builder *strings.Builder, common []models.SkillRef) {
+	if len(common) == 0 {
+		return
+	}
+
+	writeSectionRule(builder, "MATCHED KEYWORDS")
+
+	for _, skill := range common {
+		fmt.Fprintf(builder, "  - %s\n", skill.Name)
+	}
+
+	builder.WriteString("\n")
+}
+
+// writeSectionRule writes a section header followed by a separator line.
+func writeSectionRule(builder *strings.Builder, title string) {
+	builder.WriteString(title + "\n")
+	builder.WriteString(strings.Repeat("-", sectionRuleLength) + "\n")
+}
+
+// filterExperiences applies the selection filter: nil means all, otherwise
+// only the listed IDs.
+func filterExperiences(experiences []models.ProfileExperience, selected []int) []models.ProfileExperience {
+	if selected == nil {
+		return experiences
+	}
+
+	keep := make(map[int]bool, len(selected))
+	for _, id := range selected {
+		keep[id] = true
+	}
+
+	var result []models.ProfileExperience
+
+	for _, exp := range experiences {
+		if keep[exp.ID] {
+			result = append(result, exp)
+		}
+	}
+
+	return result
+}
+
+// filterEducation applies the selection filter: nil means all, otherwise
+// only the listed IDs.
+func filterEducation(education []models.ProfileEducation, selected []int) []models.ProfileEducation {
+	if selected == nil {
+		return education
+	}
+
+	keep := make(map[int]bool, len(selected))
+	for _, id := range selected {
+		keep[id] = true
+	}
+
+	var result []models.ProfileEducation
+
+	for _, edu := range education {
+		if keep[edu.ID] {
+			result = append(result, edu)
+		}
+	}
+
+	return result
+}
+
+// filterProjects applies the selection filter: nil means all, otherwise
+// only the listed IDs.
+func filterProjects(projects []models.Project, selected []int) []models.Project {
+	if selected == nil {
+		return projects
+	}
+
+	keep := make(map[int]bool, len(selected))
+	for _, id := range selected {
+		keep[id] = true
+	}
+
+	var result []models.Project
+
+	for _, proj := range projects {
+		if keep[proj.ID] {
+			result = append(result, proj)
+		}
+	}
+
+	return result
+}
+
+// endDateOrCurrent returns "Present" for current positions with no end date.
+func endDateOrCurrent(endDate string, current bool) string {
+	if endDate == "" && current {
+		return "Present"
+	}
+
+	return endDate
+}
+
+// writeSkillRefs writes a "Skills:" line when the entity has linked skills.
+func writeSkillRefs(builder *strings.Builder, skills []models.SkillRef) {
+	if len(skills) == 0 {
+		return
+	}
+
+	names := make([]string, len(skills))
+	for idx, skill := range skills {
+		names[idx] = skill.Name
+	}
+
+	fmt.Fprintf(builder, "  Skills: %s\n", strings.Join(names, ", "))
 }

@@ -1,4 +1,26 @@
-import type { DbSkill, Profile, ProfileSkill } from "./types";
+import type {
+  CreateCustomSkillRequest,
+  CreateEducationRequest,
+  CreateExperienceRequest,
+  CreateProfileRequest,
+  CreateProjectRequest,
+  CustomSkill,
+  DbSkill,
+  Education,
+  EntityKind,
+  ExportRequest,
+  ExportResult,
+  Experience,
+  LinkSkillRequest,
+  MatchRequest,
+  MatchResult,
+  Profile,
+  Project,
+  UpdateEducationRequest,
+  UpdateExperienceRequest,
+  UpdateProfileRequest,
+  UpdateProjectRequest,
+} from "./types";
 
 const API_BASE = "/api";
 
@@ -11,17 +33,202 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-const jsonInit = (body: unknown): RequestInit => ({
-  method: "POST",
+const jsonInit = (body: unknown, method = "POST"): RequestInit => ({
+  method,
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
 });
 
+const deleteInit: RequestInit = { method: "DELETE" };
+
+/** Accepts either a bare array or a `{ [key]: [...] }` wrapper. */
+function unwrapArray<T>(data: unknown, key: string): T[] {
+  if (Array.isArray(data)) {
+    return data as T[];
+  }
+  if (
+    data &&
+    typeof data === "object" &&
+    Array.isArray((data as Record<string, unknown>)[key])
+  ) {
+    return (data as Record<string, T[]>)[key];
+  }
+  return [];
+}
+
+const ENTITY_PATH: Record<EntityKind, string> = {
+  experience: "experiences",
+  education: "education",
+  project: "projects",
+};
+
 export const api = {
+  // ---- profiles ----
   listProfiles: () => request<Profile[]>("/profiles"),
 
-  createProfile: (name: string, email: string) =>
-    request<Profile>("/profiles", jsonInit({ name, email })),
+  createProfile: (body: CreateProfileRequest) =>
+    request<Profile>("/profiles", jsonInit(body)),
+
+  getProfile: (id: number) => request<Profile>(`/profiles/${id}`),
+
+  updateProfile: (id: number, body: UpdateProfileRequest) =>
+    request<Profile>(`/profiles/${id}`, jsonInit(body, "PUT")),
+
+  // ---- experiences ----
+  listExperiences: (profileId: number) =>
+    request<Experience[]>(`/profiles/${profileId}/experiences`),
+
+  createExperience: (profileId: number, body: CreateExperienceRequest) =>
+    request<Experience>(`/profiles/${profileId}/experiences`, jsonInit(body)),
+
+  updateExperience: (
+    profileId: number,
+    id: number,
+    body: UpdateExperienceRequest,
+  ) =>
+    request<Experience>(
+      `/profiles/${profileId}/experiences/${id}`,
+      jsonInit(body, "PUT"),
+    ),
+
+  deleteExperience: (profileId: number, id: number) =>
+    request<void>(`/profiles/${profileId}/experiences/${id}`, deleteInit),
+
+  // ---- education ----
+  listEducation: (profileId: number) =>
+    request<Education[]>(`/profiles/${profileId}/education`),
+
+  createEducation: (profileId: number, body: CreateEducationRequest) =>
+    request<Education>(`/profiles/${profileId}/education`, jsonInit(body)),
+
+  updateEducation: (
+    profileId: number,
+    id: number,
+    body: UpdateEducationRequest,
+  ) =>
+    request<Education>(
+      `/profiles/${profileId}/education/${id}`,
+      jsonInit(body, "PUT"),
+    ),
+
+  deleteEducation: (profileId: number, id: number) =>
+    request<void>(`/profiles/${profileId}/education/${id}`, deleteInit),
+
+  // ---- projects ----
+  listProjects: (profileId: number) =>
+    request<Project[]>(`/profiles/${profileId}/projects`),
+
+  createProject: (profileId: number, body: CreateProjectRequest) =>
+    request<Project>(`/profiles/${profileId}/projects`, jsonInit(body)),
+
+  updateProject: (profileId: number, id: number, body: UpdateProjectRequest) =>
+    request<Project>(
+      `/profiles/${profileId}/projects/${id}`,
+      jsonInit(body, "PUT"),
+    ),
+
+  deleteProject: (profileId: number, id: number) =>
+    request<void>(`/profiles/${profileId}/projects/${id}`, deleteInit),
+
+  // ---- skill linking on each entity type ----
+  linkExperienceSkill: (
+    profileId: number,
+    experienceId: number,
+    body: LinkSkillRequest,
+  ) =>
+    request<unknown>(
+      `/profiles/${profileId}/experiences/${experienceId}/skills`,
+      jsonInit(body),
+    ),
+
+  unlinkExperienceSkill: (
+    profileId: number,
+    experienceId: number,
+    skillId: number,
+  ) =>
+    request<void>(
+      `/profiles/${profileId}/experiences/${experienceId}/skills/${skillId}`,
+      deleteInit,
+    ),
+
+  linkEducationSkill: (
+    profileId: number,
+    educationId: number,
+    body: LinkSkillRequest,
+  ) =>
+    request<unknown>(
+      `/profiles/${profileId}/education/${educationId}/skills`,
+      jsonInit(body),
+    ),
+
+  unlinkEducationSkill: (
+    profileId: number,
+    educationId: number,
+    skillId: number,
+  ) =>
+    request<void>(
+      `/profiles/${profileId}/education/${educationId}/skills/${skillId}`,
+      deleteInit,
+    ),
+
+  linkProjectSkill: (
+    profileId: number,
+    projectId: number,
+    body: LinkSkillRequest,
+  ) =>
+    request<unknown>(
+      `/profiles/${profileId}/projects/${projectId}/skills`,
+      jsonInit(body),
+    ),
+
+  unlinkProjectSkill: (profileId: number, projectId: number, skillId: number) =>
+    request<void>(
+      `/profiles/${profileId}/projects/${projectId}/skills/${skillId}`,
+      deleteInit,
+    ),
+
+  // ---- custom skills (SQLite) ----
+  listCustomSkills: async (profileId: number): Promise<CustomSkill[]> => {
+    const data = await request<unknown>(`/profiles/${profileId}/custom-skills`);
+    return unwrapArray<CustomSkill>(data, "custom_skills");
+  },
+
+  createCustomSkill: (profileId: number, body: CreateCustomSkillRequest) =>
+    request<CustomSkill>(
+      `/profiles/${profileId}/custom-skills`,
+      jsonInit(body),
+    ),
+
+  deleteCustomSkill: (profileId: number, id: number) =>
+    request<void>(`/profiles/${profileId}/custom-skills/${id}`, deleteInit),
+
+  // ---- skills dictionary (PostgreSQL) ----
+  listSkills: async (): Promise<DbSkill[]> => {
+    const response = await fetch(`${API_BASE}/skills`);
+    if (!response.ok) {
+      return [];
+    }
+    return unwrapArray<DbSkill>(await response.json(), "skills");
+  },
+
+  searchSkills: async (query: string): Promise<DbSkill[]> => {
+    const response = await fetch(
+      `${API_BASE}/skills/search?q=${encodeURIComponent(query)}`,
+    );
+    if (!response.ok) {
+      return [];
+    }
+    return unwrapArray<DbSkill>(await response.json(), "skills");
+  },
+
+  // ---- job offer processing ----
+  extractKeywords: async (text: string): Promise<string[]> => {
+    const data = await request<{ keywords?: string[] }>(
+      "/extract-keywords",
+      jsonInit({ text }),
+    );
+    return data.keywords ?? [];
+  },
 
   fetchUrl: async (url: string): Promise<string> => {
     const response = await fetch(
@@ -46,55 +253,11 @@ export const api = {
     return data.content;
   },
 
-  extractKeywords: async (text: string): Promise<string[]> => {
-    const data = await request<{ keywords?: string[] }>(
-      "/extract-keywords",
-      jsonInit({ text }),
-    );
-    return data.keywords ?? [];
-  },
+  // ---- matching & export ----
+  match: (body: MatchRequest) => request<MatchResult>("/match", jsonInit(body)),
 
-  listDbSkills: async (): Promise<DbSkill[]> => {
-    const response = await fetch(`${API_BASE}/skills`);
-    if (!response.ok) {
-      return [];
-    }
-    const data = (await response.json()) as { skills?: DbSkill[] };
-    return data.skills ?? [];
-  },
-
-  listProfileSkills: (profileId: number) =>
-    request<ProfileSkill[]>(`/profiles/${profileId}/skills`),
-
-  addProfileSkill: (profileId: number, keyword: string) =>
-    request<ProfileSkill[]>(
-      `/profiles/${profileId}/skills`,
-      jsonInit({
-        name: keyword,
-        category: "Other",
-        proficiency: "Intermediate",
-        years: 1,
-      }),
-    ),
-
-  generateResume: async (
-    profileId: number,
-    keywords: string[],
-  ): Promise<string> => {
-    const response = await fetch(
-      `${API_BASE}/resume/generate`,
-      jsonInit({
-        profile_id: profileId,
-        keywords,
-        include_unmatched: true,
-      }),
-    );
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(
-        text || `HTTP ${response.status}: ${response.statusText}`,
-      );
-    }
-    return response.text();
-  },
+  exportResume: (body: ExportRequest) =>
+    request<ExportResult>("/export", jsonInit(body)),
 };
+
+export { ENTITY_PATH };
