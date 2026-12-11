@@ -30,6 +30,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const text = await response.text();
     throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
   }
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
 }
 
@@ -215,17 +218,10 @@ export const api = {
   listSkills: async (): Promise<DbSkill[]> => {
     const response = await fetch(`${API_BASE}/skills`);
     if (!response.ok) {
-      return [];
-    }
-    return unwrapArray<DbSkill>(await response.json(), "skills");
-  },
-
-  searchSkills: async (query: string): Promise<DbSkill[]> => {
-    const response = await fetch(
-      `${API_BASE}/skills/search?q=${encodeURIComponent(query)}`,
-    );
-    if (!response.ok) {
-      return [];
+      const text = await response.text();
+      throw new Error(
+        text || `HTTP ${response.status}: ${response.statusText}`,
+      );
     }
     return unwrapArray<DbSkill>(await response.json(), "skills");
   },

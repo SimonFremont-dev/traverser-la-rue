@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -16,12 +17,21 @@ const selected: SelectedItem = {
   item: {
     id: 10,
     profile_id: 1,
-    title: "Backend Dev",
+    position: "Backend Dev",
     company: "Acme",
     start_date: "2020-01",
     include_in_export: true,
     skills: [{ id: 100, name: "Go", source: "db" }],
   },
+};
+
+const ALL_SKILLS = {
+  skills: [
+    { name: "Go" },
+    { name: "Golang" },
+    { name: "Docker" },
+    { name: "Kubernetes" },
+  ],
 };
 
 function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
@@ -60,12 +70,12 @@ test("shows already-linked skills with a remove button and a close button", asyn
   expect(screen.getByLabelText(/search skills/i)).toBeTruthy();
 });
 
-test("searching skills queries /api/skills/search?q=", async () => {
-  const fetchMock = stubFetch((url) => {
-    if (url.includes("/api/skills/search")) {
-      return { skills: [{ name: "Golang" }] };
+test("typing in the search input shows a dropdown with matching skills", async () => {
+  stubFetch((url) => {
+    if (url.includes("/api/skills")) {
+      return ALL_SKILLS;
     }
-    return { skills: [{ name: "Go" }] };
+    return {};
   });
   render(
     <SkillPanel
@@ -75,19 +85,86 @@ test("searching skills queries /api/skills/search?q=", async () => {
       onChanged={vi.fn()}
     />,
   );
-  fireEvent.change(screen.getByLabelText(/search skills/i), {
-    target: { value: "gol" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: /search/i }));
-  await waitFor(() => {
-    expect(
-      fetchMock.mock.calls.some(([url]) => url === "/api/skills/search?q=gol"),
-    ).toBe(true);
-  });
-  expect(await screen.findByText("Golang")).toBeTruthy();
+  // Wait for the skills dictionary to load
+  await screen.findByText("Docker");
+
+  const searchInput = screen.getByLabelText(/search skills/i);
+  fireEvent.change(searchInput, { target: { value: "go" } });
+
+  const dropdown = await screen.findByRole("listbox");
+  const options = within(dropdown).getAllByRole("option");
+  const names = options.map((opt) => opt.textContent);
+  expect(names).toContain("Go");
+  expect(names).toContain("Golang");
+  expect(names).not.toContain("Docker");
+  expect(names).not.toContain("Kubernetes");
 });
 
-test("clicking add on a db skill links it to the selected item", async () => {
+test("clicking a dropdown item links the skill and clears the search", async () => {
+  const fetchMock = stubFetch((url) => {
+    if (url.includes("/api/skills")) {
+      return ALL_SKILLS;
+    }
+    return {};
+  });
+  const onChanged = vi.fn();
+  render(
+    <SkillPanel
+      profileId={1}
+      selected={selected}
+      onClose={vi.fn()}
+      onChanged={onChanged}
+    />,
+  );
+  await screen.findByText("Docker");
+
+  const searchInput = screen.getByLabelText(/search skills/i);
+  fireEvent.change(searchInput, { target: { value: "kube" } });
+
+  const dropdown = await screen.findByRole("listbox");
+  const option = within(dropdown).getByText("Kubernetes");
+  fireEvent.click(option);
+
+  await waitFor(() => {
+    const linkCall = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        url === "/api/profiles/1/experiences/10/skills" &&
+        (init as RequestInit).method === "POST",
+    );
+    expect(linkCall).toBeTruthy();
+    expect(JSON.parse(String((linkCall![1] as RequestInit).body))).toEqual(
+      expect.objectContaining({ skill_name: "Kubernetes" }),
+    );
+  });
+  expect(onChanged).toHaveBeenCalled();
+  // Search input should be cleared after selecting
+  expect((searchInput as HTMLInputElement).value).toBe("");
+});
+
+test("dropdown does not appear when the query has no matches", async () => {
+  stubFetch((url) => {
+    if (url.includes("/api/skills")) {
+      return ALL_SKILLS;
+    }
+    return {};
+  });
+  render(
+    <SkillPanel
+      profileId={1}
+      selected={selected}
+      onClose={vi.fn()}
+      onChanged={vi.fn()}
+    />,
+  );
+  await screen.findByText("Docker");
+
+  fireEvent.change(screen.getByLabelText(/search skills/i), {
+    target: { value: "zzzzz" },
+  });
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
+
+test("clicking add on a db skill in the dictionary links it to the selected item", async () => {
   const fetchMock = stubFetch((url) => {
     if (url.includes("/api/skills")) {
       return { skills: [{ name: "Kubernetes" }] };

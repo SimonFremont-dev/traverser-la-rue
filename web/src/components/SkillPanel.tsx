@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import type {
   DbSkill,
@@ -51,19 +51,22 @@ export function SkillPanel({
   onChanged: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [skills, setSkills] = useState<DbSkill[]>([]);
+  const [allSkills, setAllSkills] = useState<DbSkill[]>([]);
   const [customName, setCustomName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
 
   const { kind, item } = selected;
 
   const loadSkills = useCallback(async () => {
     try {
-      setSkills(await api.listSkills());
-    } catch {
-      // the panel still works with an empty dictionary
-      setSkills([]);
+      setAllSkills(await api.listSkills());
+      setError(null);
+    } catch (err) {
+      setAllSkills([]);
+      setError(err instanceof Error ? err.message : String(err));
     }
   }, []);
 
@@ -71,15 +74,32 @@ export function SkillPanel({
     void loadSkills();
   }, [loadSkills]);
 
-  const search = async () => {
-    const q = query.trim();
-    try {
-      setSkills(q ? await api.searchSkills(q) : await api.listSkills());
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+  const filteredSkills = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      return [];
     }
-  };
+    return allSkills.filter((skill) => skill.name.toLowerCase().includes(q));
+  }, [allSkills, query]);
+
+  // Close dropdown when clicking outside the search container
+  useEffect(() => {
+    if (!dropdownOpen) {
+      return;
+    }
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(event.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [dropdownOpen]);
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -114,6 +134,12 @@ export function SkillPanel({
       setCustomName("");
     });
 
+  const handleAddFromDropdown = (skill: DbSkill) => {
+    setQuery("");
+    setDropdownOpen(false);
+    void addSkill(skill);
+  };
+
   return (
     <aside className="panel skill-panel">
       <div className="skill-panel-header">
@@ -137,26 +163,38 @@ export function SkillPanel({
 
       <div className="input-group">
         <label htmlFor="skill-search">Search skills:</label>
-        <div className="inline-actions">
+        <div className="skill-search-container" ref={searchContainerRef}>
           <input
             type="text"
             id="skill-search"
             placeholder="e.g. Go, Docker..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                void search();
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setDropdownOpen(true);
+            }}
+            onFocus={() => {
+              if (query.trim()) {
+                setDropdownOpen(true);
               }
             }}
           />
-          <button
-            onClick={() => void search()}
-            className="btn btn-primary btn-sm"
-            disabled={busy}
-          >
-            Search
-          </button>
+          {dropdownOpen && filteredSkills.length > 0 && (
+            <ul className="skill-dropdown" role="listbox">
+              {filteredSkills.map((skill) => (
+                <li key={skill.name} role="option" aria-selected="false">
+                  <button
+                    type="button"
+                    className="skill-dropdown-item"
+                    onClick={() => handleAddFromDropdown(skill)}
+                    disabled={busy}
+                  >
+                    {skill.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 
@@ -185,12 +223,12 @@ export function SkillPanel({
         </ul>
       )}
 
-      <h3>Skills dictionary ({skills.length})</h3>
-      {skills.length === 0 ? (
+      <h3>Skills dictionary ({allSkills.length})</h3>
+      {allSkills.length === 0 ? (
         <p className="empty-note">No skills found.</p>
       ) : (
         <ul className="db-skills">
-          {skills.map((skill) => (
+          {allSkills.map((skill) => (
             <li key={skill.name} className="db-skill">
               <span>{skill.name}</span>
               <button

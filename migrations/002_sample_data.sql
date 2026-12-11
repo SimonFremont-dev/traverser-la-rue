@@ -95,7 +95,7 @@ VALUES
     -- Cloud
     ('2.S.4.1', '1.A.10', 'Skills', 'Cloud Computing', 'Using cloud platforms', 'Technical', 4, 'Deploying to AWS, Azure, or GCP', 1.0),
     ('2.S.4.2', '1.A.11', 'Skills', 'Serverless Architecture', 'Building serverless applications', 'Technical', 4, 'Using AWS Lambda or similar', 0.9)
-ON CONFLICT (onet_code, element_id) DO NOTHING;
+ON CONFLICT (onet_code) DO NOTHING;
 
 -- ============================================
 -- KEYWORD TO SKILL MAPPINGS

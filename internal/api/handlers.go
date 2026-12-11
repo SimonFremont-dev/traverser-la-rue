@@ -732,9 +732,16 @@ func (h *Handlers) linkEntitySkillHandler(entityType string) http.HandlerFunc {
 			return
 		}
 
-		var ref models.SkillRef
+		var req linkSkillRequest
 
-		err = json.NewDecoder(request.Body).Decode(&ref)
+		err = json.NewDecoder(request.Body).Decode(&req)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusBadRequest)
+
+			return
+		}
+
+		ref, err := h.resolveSkillRef(req)
 		if err != nil {
 			http.Error(writer, err.Error(), http.StatusBadRequest)
 
@@ -756,6 +763,44 @@ func (h *Handlers) linkEntitySkillHandler(entityType string) http.HandlerFunc {
 
 		writeJSON(writer, http.StatusOK, ref)
 	}
+}
+
+// linkSkillRequest is the body of POST .../skills endpoints.
+// snake_case fields are the API contract shared with the React frontend.
+type linkSkillRequest struct {
+	ID            int    `json:"id"`
+	Name          string `json:"name"`
+	SkillName     string `json:"skill_name"`      //nolint:tagliatelle // snake_case is the API contract
+	SkillID       int    `json:"skill_id"`        //nolint:tagliatelle // snake_case is the API contract
+	CustomSkillID int    `json:"custom_skill_id"` //nolint:tagliatelle // snake_case is the API contract
+}
+
+// resolveSkillRef maps a link request body to a SkillRef, resolving the
+// dictionary skill ID by name when no explicit ID is provided.
+func (h *Handlers) resolveSkillRef(req linkSkillRequest) (models.SkillRef, error) {
+	name := req.SkillName
+	if name == "" {
+		name = req.Name
+	}
+
+	ref := models.SkillRef{ID: req.SkillID, Name: name, Source: "db"}
+
+	switch {
+	case req.CustomSkillID != 0:
+		ref.ID = req.CustomSkillID
+		ref.Source = "custom"
+	case req.ID != 0:
+		ref.ID = req.ID
+	case name != "":
+		id, err := h.service.ResolveDBSkillID(name)
+		if err != nil {
+			return ref, fmt.Errorf("failed to resolve skill ID: %w", err)
+		}
+
+		ref.ID = id
+	}
+
+	return ref, nil
 }
 
 // unlinkEntitySkillHandler removes a skill link from an entity.

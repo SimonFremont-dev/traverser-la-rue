@@ -20,9 +20,15 @@ import type {
 function normalizeProfile(p: Profile): Profile {
   return {
     ...p,
-    experiences: p.experiences ?? [],
-    education: p.education ?? [],
-    projects: p.projects ?? [],
+    experience: (p.experience ?? []).map((e) => ({
+      ...e,
+      skills: e.skills ?? [],
+    })),
+    education: (p.education ?? []).map((e) => ({
+      ...e,
+      skills: e.skills ?? [],
+    })),
+    projects: (p.projects ?? []).map((e) => ({ ...e, skills: e.skills ?? [] })),
     custom_skills: p.custom_skills ?? [],
   };
 }
@@ -70,12 +76,6 @@ export default function App() {
     [showToast],
   );
 
-  const loadProfile = useCallback(async (id: number) => {
-    const full = await api.getProfile(id);
-    setProfile(normalizeProfile(full));
-    setSelected(null);
-  }, []);
-
   useEffect(() => {
     void (async () => {
       try {
@@ -89,10 +89,27 @@ export default function App() {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (profile) {
-      await loadProfile(profile.id);
+    if (!profile) {
+      return;
     }
-  }, [loadProfile, profile]);
+    const full = await api.getProfile(profile.id);
+    const next = normalizeProfile(full);
+    setProfile(next);
+    // Keep the skill panel open: re-sync the selected item to its fresh copy
+    setSelected((prev) => {
+      if (!prev) {
+        return null;
+      }
+      const items =
+        prev.kind === "experience"
+          ? next.experience
+          : prev.kind === "education"
+            ? next.education
+            : next.projects;
+      const found = items.find((i) => i.id === prev.item.id);
+      return found ? { kind: prev.kind, item: found } : null;
+    });
+  }, [profile]);
 
   const onProfileFieldChange = (
     field: "name" | "family_name" | "email" | "phone",

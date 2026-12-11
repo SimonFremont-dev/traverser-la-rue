@@ -135,8 +135,11 @@ CREATE TABLE IF NOT EXISTS profile_custom_skills (
     proficiency VARCHAR(20) CHECK (proficiency IN ('Beginner', 'Intermediate', 'Advanced', 'Expert')),
     years_experience INTEGER DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(profile_id, LOWER(name))
+    UNIQUE(profile_id, name)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_profile_custom_skills_name
+    ON profile_custom_skills(profile_id, LOWER(name));
 
 -- ============================================
 -- JOB OFFERS & MATCHING

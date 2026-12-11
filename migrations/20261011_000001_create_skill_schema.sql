@@ -41,8 +41,11 @@ CREATE TABLE IF NOT EXISTS skill (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(source_id, external_id),
-    UNIQUE(source_id, LOWER(name))
+    UNIQUE(source_id, name)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_skill_source_name
+    ON skill(source_id, LOWER(name));
 
 -- ============================================
 -- INDEXES

@@ -10,6 +10,9 @@ import (
 	"github.com/SimonFremont-dev/traverser-la-rue/internal/repository"
 )
 
+// errSkillNotFound is returned when a skill name cannot be resolved in the dictionary.
+var errSkillNotFound = errors.New("skill not found in dictionary")
+
 // Service handles business logic
 type Service struct {
 	repo      *repository.SQLiteRepository
@@ -598,6 +601,35 @@ func (s *Service) SearchSkills(query string) ([]models.SkillWithDetails, error) 
 	}
 
 	return result, nil
+}
+
+// ResolveDBSkillID resolves a dictionary skill's ID by name (case-insensitive
+// exact match preferred, first partial match as fallback). Returns 0 when no
+// SQL repository is configured.
+func (s *Service) ResolveDBSkillID(name string) (int, error) {
+	if s.sqlRepo == nil || name == "" {
+		return 0, nil
+	}
+
+	skillRepo := repository.NewSkillSQLRepository(s.sqlRepo.DB())
+
+	//nolint:exhaustruct,exhaustruct_v5 // only search and limit are relevant here
+	skills, err := skillRepo.SearchSkills(&models.SkillFilter{Search: name, Limit: searchSkillsLimit})
+	if err != nil {
+		return 0, fmt.Errorf("failed to resolve skill %q: %w", name, err)
+	}
+
+	for _, skill := range skills {
+		if skill != nil && strings.EqualFold(skill.Name, name) {
+			return skill.ID, nil
+		}
+	}
+
+	if len(skills) > 0 && skills[0] != nil {
+		return skills[0].ID, nil
+	}
+
+	return 0, fmt.Errorf("%w: %s", errSkillNotFound, name)
 }
 
 // --- Export ---.
