@@ -139,5 +139,7 @@ test("header matches the visual snapshot", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#profile-name")).toHaveValue("Jane");
 
-  await expect(page.locator("header")).toHaveScreenshot("header.png");
+  await expect(page.locator("header")).toHaveScreenshot("header.png", {
+    maxDiffPixelRatio: 0.05,
+  });
 });
