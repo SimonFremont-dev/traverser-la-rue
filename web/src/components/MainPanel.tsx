@@ -32,7 +32,7 @@ interface MainPanelProps {
 function itemTitle(kind: EntityKind, item: EntityItem): string {
   switch (kind) {
     case "experience":
-      return (item as Experience).title;
+      return (item as Experience).position;
     case "education":
       return (item as Education).institution;
     case "project":
@@ -50,7 +50,7 @@ function itemSubtitle(kind: EntityKind, item: EntityItem): string {
     }
     case "education": {
       const edu = item as Education;
-      return [edu.degree, edu.field].filter(Boolean).join(" · ");
+      return [edu.degree, edu.field_of_study].filter(Boolean).join(" · ");
     }
     case "project":
       return (item as Project).url ?? "";
@@ -97,7 +97,7 @@ function ItemCard({
   const saveEdit = () => {
     const body: UpdateItemRequest =
       kind === "experience"
-        ? { title: draftTitle, company: draftSubtitle }
+        ? { position: draftTitle, company: draftSubtitle }
         : kind === "education"
           ? { institution: draftTitle, degree: draftSubtitle }
           : { name: draftTitle, url: draftSubtitle };
@@ -206,24 +206,24 @@ function AddExperienceForm({
 }: {
   onAddItem: (kind: EntityKind, body: CreateItemRequest) => void;
 }) {
-  const [title, setTitle] = useState("");
+  const [position, setPosition] = useState("");
   const [company, setCompany] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [description, setDescription] = useState("");
 
   const submit = () => {
-    if (!title.trim() || !company.trim()) {
+    if (!position.trim() || !company.trim()) {
       return;
     }
     onAddItem("experience", {
-      title: title.trim(),
+      position: position.trim(),
       company: company.trim(),
       start_date: startDate || undefined,
       end_date: endDate || undefined,
       description: description.trim() || undefined,
     });
-    setTitle("");
+    setPosition("");
     setCompany("");
     setStartDate("");
     setEndDate("");
@@ -237,8 +237,8 @@ function AddExperienceForm({
       <input
         id="add-exp-title"
         type="text"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
+        value={position}
+        onChange={(e) => setPosition(e.target.value)}
       />
       <label htmlFor="add-exp-company">Company:</label>
       <input
@@ -287,7 +287,7 @@ function AddEducationForm({
 }) {
   const [institution, setInstitution] = useState("");
   const [degree, setDegree] = useState("");
-  const [field, setField] = useState("");
+  const [fieldOfStudy, setFieldOfStudy] = useState("");
 
   const submit = () => {
     if (!institution.trim() || !degree.trim()) {
@@ -296,11 +296,11 @@ function AddEducationForm({
     onAddItem("education", {
       institution: institution.trim(),
       degree: degree.trim(),
-      field: field.trim() || undefined,
+      field_of_study: fieldOfStudy.trim() || undefined,
     });
     setInstitution("");
     setDegree("");
-    setField("");
+    setFieldOfStudy("");
   };
 
   return (
@@ -324,8 +324,8 @@ function AddEducationForm({
       <input
         id="add-edu-field"
         type="text"
-        value={field}
-        onChange={(e) => setField(e.target.value)}
+        value={fieldOfStudy}
+        onChange={(e) => setFieldOfStudy(e.target.value)}
       />
       <button onClick={submit} className="btn btn-primary btn-sm">
         Add Education
@@ -402,7 +402,7 @@ export function MainPanel({
   onExport,
 }: MainPanelProps) {
   const sections: { kind: EntityKind; title: string; items: EntityItem[] }[] = [
-    { kind: "experience", title: "Experiences", items: profile.experiences },
+    { kind: "experience", title: "Experiences", items: profile.experience },
     { kind: "education", title: "Education", items: profile.education },
     { kind: "project", title: "Personal Projects", items: profile.projects },
   ];

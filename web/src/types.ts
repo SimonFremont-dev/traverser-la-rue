@@ -4,7 +4,7 @@ export interface Profile {
   family_name: string;
   email: string;
   phone?: string;
-  experiences: Experience[];
+  experience: Experience[];
   education: Education[];
   projects: Project[];
   custom_skills: CustomSkill[];
@@ -13,7 +13,7 @@ export interface Profile {
 export interface Experience {
   id: number;
   profile_id: number;
-  title: string;
+  position: string;
   company: string;
   location?: string;
   start_date?: string;
@@ -28,7 +28,7 @@ export interface Education {
   profile_id: number;
   institution: string;
   degree: string;
-  field?: string;
+  field_of_study?: string;
   start_date?: string;
   end_date?: string;
   description?: string;
@@ -101,7 +101,7 @@ export interface UpdateProfileRequest {
 }
 
 export interface CreateExperienceRequest {
-  title: string;
+  position: string;
   company: string;
   location?: string;
   start_date?: string;
@@ -116,7 +116,7 @@ export interface UpdateExperienceRequest extends Partial<CreateExperienceRequest
 export interface CreateEducationRequest {
   institution: string;
   degree: string;
-  field?: string;
+  field_of_study?: string;
   start_date?: string;
   end_date?: string;
   description?: string;
@@ -166,7 +166,7 @@ export interface ExportRequest {
 export interface ExportResult {
   profile: { name: string; email: string };
   sections: {
-    experiences: Experience[];
+    experience: Experience[];
     education: Education[];
     projects: Project[];
   };

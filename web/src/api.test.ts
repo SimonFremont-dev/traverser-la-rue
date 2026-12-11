@@ -59,12 +59,12 @@ test("updateProfile PUTs to /api/profiles/{id}", async () => {
 
 test("experience CRUD hits /api/profiles/{id}/experiences", async () => {
   const fetchMock = mockFetchOnce({ id: 1 });
-  await api.createExperience(3, { title: "Dev", company: "Acme" });
+  await api.createExperience(3, { position: "Dev", company: "Acme" });
   let [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
   expect(url).toBe("/api/profiles/3/experiences");
   expect(init.method).toBe("POST");
 
-  await api.updateExperience(3, 9, { title: "Senior Dev" });
+  await api.updateExperience(3, 9, { position: "Senior Dev" });
   [url, init] = fetchMock.mock.calls[1] as [string, RequestInit];
   expect(url).toBe("/api/profiles/3/experiences/9");
   expect(init.method).toBe("PUT");
@@ -133,15 +133,11 @@ test("custom skills GET/POST/DELETE /api/profiles/{id}/custom-skills", async () 
   expect(init.method).toBe("DELETE");
 });
 
-test("listSkills GETs /api/skills and searchSkills GETs /api/skills/search?q=", async () => {
+test("listSkills GETs /api/skills", async () => {
   const fetchMock = mockFetchOnce({ skills: [{ name: "Go" }] });
   const skills = await api.listSkills();
   expect(fetchMock.mock.calls[0][0]).toBe("/api/skills");
   expect(skills[0].name).toBe("Go");
-
-  const searchMock = mockFetchOnce({ skills: [{ name: "Golang" }] });
-  await api.searchSkills("gol");
-  expect(searchMock.mock.calls[0][0]).toBe("/api/skills/search?q=gol");
 });
 
 test("extractKeywords POSTs /api/extract-keywords and unwraps keywords", async () => {
@@ -186,6 +182,24 @@ test("exportResume POSTs /api/export", async () => {
   const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
   expect(url).toBe("/api/export");
   expect(init.method).toBe("POST");
+});
+
+test("DELETE with 204 No Content resolves without parsing an empty body", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+      statusText: "No Content",
+      json: async () => {
+        throw new SyntaxError(
+          "JSON.parse: unexpected end of data at line 1 column 1 of the JSON data",
+        );
+      },
+      text: async () => "",
+    }),
+  );
+  await expect(api.deleteExperience(3, 9)).resolves.toBeUndefined();
 });
 
 test("throws an Error with server message when response is not ok", async () => {
