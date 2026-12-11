@@ -9,6 +9,8 @@ branch="${1:-$(git branch --show-current)}"
 
 case "$branch" in
   main|master) exit 0 ;;
+  # Dependabot branches are machine-generated and cannot be renamed.
+  dependabot/*) exit 0 ;;
 esac
 
 if echo "$branch" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|hotfix)(/[a-z0-9][a-z0-9-]*)?$'; then
