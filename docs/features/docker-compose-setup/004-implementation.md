@@ -18,14 +18,14 @@
 
 ### Supporting files
 
-| File | Change |
-|------|--------|
-| `Dockerfile.dev` | New — Go + air image |
-| `web/Dockerfile.dev` | New — Node + Vite image |
-| `.air.toml` | New — air rebuild config |
-| `web/vite.config.ts` | Added `server.proxy` for `/api` |
-| `.dockerignore` | Added dev files to exclusion list |
-| `Makefile` | Added `docker-dev` and `docker-dev-down` targets |
+| File                 | Change                                           |
+| -------------------- | ------------------------------------------------ |
+| `Dockerfile.dev`     | New — Go + air image                             |
+| `web/Dockerfile.dev` | New — Node + Vite image                          |
+| `.air.toml`          | New — air rebuild config                         |
+| `web/vite.config.ts` | Added `server.proxy` for `/api`                  |
+| `.dockerignore`      | Added dev files to exclusion list                |
+| `Makefile`           | Added `docker-dev` and `docker-dev-down` targets |
 
 ## Verification
 

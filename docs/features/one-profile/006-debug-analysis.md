@@ -19,6 +19,7 @@ Reproduced against the existing `data/personal.db` (old schema, 1 existing row).
 ### High Probability (>70%)
 
 #### 1. NULL `phone` column scanned into Go `string` — Probability: 97%
+
 - **Category**: runtime-error
 - **Description**: The `phone` column was added via `ALTER TABLE profiles ADD COLUMN phone TEXT` (nullable). Existing rows have `phone = NULL`. All SELECT queries scanned `phone` directly into `profile.Phone string`, causing `sql: Scan error on column index 4, name "phone": converting NULL to string is unsupported`.
 - **Evidence**:
@@ -31,6 +32,7 @@ Reproduced against the existing `data/personal.db` (old schema, 1 existing row).
   2. Alternatively use `sql.NullString` in Scan — not needed with COALESCE
 
 #### 2. Service `GetSingleProfile` masked all repo errors as `ErrNoProfile` — Probability: 85%
+
 - **Category**: runtime-error
 - **Description**: `service.GetSingleProfile()` returned `ErrNoProfile` for ANY error from `repo.GetSingleProfile()`, including scan errors. This made the handler return 404 instead of 500, hiding the real error.
 - **Evidence**: `GET /api/profile` returned 404 "No profile exists" even though a profile row existed.
@@ -40,6 +42,7 @@ Reproduced against the existing `data/personal.db` (old schema, 1 existing row).
 ### Medium Probability (40-70%)
 
 #### 3. Stale built frontend calling legacy endpoints — Probability: 60%
+
 - **Category**: build-error
 - **Description**: `web/static/assets/*.js` still contained the old `createProfile` (not `createSingleProfile`), calling `POST /api/profiles` instead of `POST /api/profile`. Combined with bug #1, the stale frontend showed the creation form and the legacy POST returned 500 on duplicate email.
 - **Evidence**: `grep -o 'createSingleProfile\|createProfile' web/static/assets/*.js` → only `createProfile` found.
@@ -50,20 +53,20 @@ Reproduced against the existing `data/personal.db` (old schema, 1 existing row).
 
 ## Fixes Applied
 
-| File | Change |
-|------|--------|
+| File                                       | Change                                                                                                                      |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | `internal/repository/sqlite_repository.go` | `COALESCE(phone, '')` in all 3 SELECT queries (GetProfile, GetAllProfiles, GetSingleProfile); exported `ErrProfileNotFound` |
-| `internal/service/service.go` | `GetSingleProfile` checks `errors.Is(err, repository.ErrProfileNotFound)` instead of mapping all errors to `ErrNoProfile` |
+| `internal/service/service.go`              | `GetSingleProfile` checks `errors.Is(err, repository.ErrProfileNotFound)` instead of mapping all errors to `ErrNoProfile`   |
 
 ## Verification (after fix)
 
-| Endpoint | Before | After |
-|----------|--------|-------|
-| `GET /api/profile` | 404 | **200** with full profile JSON |
-| `GET /api/profiles` | 500 | **200** with profile array |
-| `GET /api/profiles/1` | 500 | **200** with full profile JSON |
-| `POST /api/profile` (existing) | 409 | **409** (unchanged, correct) |
-| `POST /api/profile` (fresh DB) | 201 | **201** (unchanged, correct) |
+| Endpoint                       | Before | After                          |
+| ------------------------------ | ------ | ------------------------------ |
+| `GET /api/profile`             | 404    | **200** with full profile JSON |
+| `GET /api/profiles`            | 500    | **200** with profile array     |
+| `GET /api/profiles/1`          | 500    | **200** with full profile JSON |
+| `POST /api/profile` (existing) | 409    | **409** (unchanged, correct)   |
+| `POST /api/profile` (fresh DB) | 201    | **201** (unchanged, correct)   |
 
 All backend tests pass, all 39 frontend tests pass, 0 lint issues.
 
@@ -76,6 +79,7 @@ All backend tests pass, all 39 frontend tests pass, 0 lint issues.
 ### Root cause: nil slices encoded as `null` crash the React frontend
 
 #### 4. `POST /api/profile` returned `null` for array fields — Probability: 95%
+
 - **Category**: runtime-error
 - **Description**: Go encodes nil slices as `null` (not `[]`). The `Profile` struct fields `Skills`, `Experience`, `Education`, `Projects` lack `omitempty`, so the create response contained `"experiences":null,...`. The React frontend then accessed `profile.experiences.length` → `TypeError: Cannot read properties of null` → component crash → blank screen / error.
 - **Evidence**: `createSingleProfile` handler encoded the raw `profile` from the request body (all slices nil). Frontend `MainPanel` does `section.items.length === 0` where `items = profile.experiences`.

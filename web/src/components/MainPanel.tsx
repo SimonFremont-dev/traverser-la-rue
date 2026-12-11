@@ -421,7 +421,9 @@ export function MainPanel({
             type="text"
             id="profile-family-name"
             value={profile.family_name}
-            onChange={(e) => onProfileFieldChange("family_name", e.target.value)}
+            onChange={(e) =>
+              onProfileFieldChange("family_name", e.target.value)
+            }
           />
         </div>
       </div>

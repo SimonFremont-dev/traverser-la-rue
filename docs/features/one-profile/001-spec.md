@@ -10,12 +10,12 @@ manual profile creation or selection is needed.
 
 ## Profile data model
 
-| Field | Type | Required |
-|-------|------|----------|
-| Name | string | yes |
-| Family name | string | yes |
-| Email | string | yes |
-| Phone number | string | no |
+| Field        | Type   | Required |
+| ------------ | ------ | -------- |
+| Name         | string | yes      |
+| Family name  | string | yes      |
+| Email        | string | yes      |
+| Phone number | string | no       |
 
 ## User stories
 

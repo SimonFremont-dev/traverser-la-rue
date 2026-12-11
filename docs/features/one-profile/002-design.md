@@ -13,15 +13,15 @@ ALTER TABLE profiles ADD COLUMN phone TEXT;
 
 Full schema after change:
 
-| Column | Type | Constraints |
-|--------|------|-------------|
-| id | INTEGER | PRIMARY KEY AUTOINCREMENT |
-| name | TEXT | NOT NULL |
-| family_name | TEXT | NOT NULL DEFAULT '' |
-| email | TEXT | UNIQUE NOT NULL |
-| phone | TEXT | nullable |
-| created_at | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP |
-| updated_at | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP |
+| Column      | Type      | Constraints               |
+| ----------- | --------- | ------------------------- |
+| id          | INTEGER   | PRIMARY KEY AUTOINCREMENT |
+| name        | TEXT      | NOT NULL                  |
+| family_name | TEXT      | NOT NULL DEFAULT ''       |
+| email       | TEXT      | UNIQUE NOT NULL           |
+| phone       | TEXT      | nullable                  |
+| created_at  | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP |
+| updated_at  | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP |
 
 ### Go model (`internal/models/models.go`)
 
@@ -40,20 +40,20 @@ type Profile struct {
 
 ### New endpoints (single-profile, no ID in path)
 
-| Method | Endpoint | Description | Success | Error |
-|--------|----------|-------------|---------|-------|
-| GET | `/api/profile` | Get the single profile | 200 + profile JSON | 404 if none exists |
-| POST | `/api/profile` | Create the single profile | 201 + profile JSON | 409 if one already exists |
-| PUT | `/api/profile` | Update the single profile | 200 + profile JSON | 404 if none exists |
+| Method | Endpoint       | Description               | Success            | Error                     |
+| ------ | -------------- | ------------------------- | ------------------ | ------------------------- |
+| GET    | `/api/profile` | Get the single profile    | 200 + profile JSON | 404 if none exists        |
+| POST   | `/api/profile` | Create the single profile | 201 + profile JSON | 409 if one already exists |
+| PUT    | `/api/profile` | Update the single profile | 200 + profile JSON | 404 if none exists        |
 
 ### Deprecated endpoints (kept for backward compat, return at most one)
 
-| Method | Endpoint | Behavior |
-|--------|----------|----------|
-| GET | `/api/profiles` | Returns array with 0 or 1 profile |
-| POST | `/api/profiles` | Alias for POST /api/profile |
-| GET | `/api/profiles/{id}` | Returns the profile if id matches the single profile |
-| PUT | `/api/profiles/{id}` | Alias for PUT /api/profile |
+| Method | Endpoint             | Behavior                                             |
+| ------ | -------------------- | ---------------------------------------------------- |
+| GET    | `/api/profiles`      | Returns array with 0 or 1 profile                    |
+| POST   | `/api/profiles`      | Alias for POST /api/profile                          |
+| GET    | `/api/profiles/{id}` | Returns the profile if id matches the single profile |
+| PUT    | `/api/profiles/{id}` | Alias for PUT /api/profile                           |
 
 ### Request/response bodies
 
@@ -84,6 +84,7 @@ type Profile struct {
 ## Handler changes (`internal/api/handlers.go`)
 
 New handlers:
+
 - `getSingleProfile` — GET /api/profile
 - `createSingleProfile` — POST /api/profile (409 on conflict)
 - `updateSingleProfile` — PUT /api/profile

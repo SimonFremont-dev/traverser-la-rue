@@ -11,12 +11,14 @@
 ### Files changed
 
 **Backend:**
+
 - `internal/models/models.go` — FamilyName + Phone fields on Profile
 - `internal/repository/sqlite_repository.go` — schema migration, single-profile repo methods
 - `internal/service/service.go` — ErrNoProfile, single-profile service methods
 - `internal/api/handlers.go` — GET/POST/PUT /api/profile routes + handlers
 
 **Frontend:**
+
 - `web/src/types.ts` — family_name + phone on Profile, request types
 - `web/src/api.ts` — getSingleProfile, createSingleProfile, updateSingleProfile
 - `web/src/App.tsx` — auto-load on mount, no profile selector, new fields in creation form

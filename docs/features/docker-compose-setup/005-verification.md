@@ -2,11 +2,11 @@
 
 ## Compose config validation
 
-| Command | Result |
-|---------|--------|
-| `docker compose config --quiet` | PASS — production compose valid |
-| `docker compose -f docker-compose.yml -f docker-compose.dev.yml config --quiet` | PASS — dev override valid |
-| `docker compose config --services` | `postgres`, `app` |
+| Command                                                                            | Result                           |
+| ---------------------------------------------------------------------------------- | -------------------------------- |
+| `docker compose config --quiet`                                                    | PASS — production compose valid  |
+| `docker compose -f docker-compose.yml -f docker-compose.dev.yml config --quiet`    | PASS — dev override valid        |
+| `docker compose config --services`                                                 | `postgres`, `app`                |
 | `docker compose -f docker-compose.yml -f docker-compose.dev.yml config --services` | `postgres`, `app-dev`, `web-dev` |
 
 ## Acceptance criteria

@@ -2,19 +2,19 @@
 
 ## Backend
 
-| Check | Command | Result |
-|-------|---------|--------|
-| Build | `go build ./...` | PASS |
-| Tests | `go test ./...` | PASS — all packages ok |
-| Vet | `go vet ./...` | PASS |
+| Check | Command          | Result                 |
+| ----- | ---------------- | ---------------------- |
+| Build | `go build ./...` | PASS                   |
+| Tests | `go test ./...`  | PASS — all packages ok |
+| Vet   | `go vet ./...`   | PASS                   |
 
 ## Frontend
 
-| Check | Command | Result |
-|-------|---------|--------|
-| Type check | `npx tsc --noEmit` | PASS |
-| Tests | `npm test` | PASS — 39/39 tests across 6 files |
-| Lint | `npx eslint .` | PASS |
+| Check      | Command            | Result                            |
+| ---------- | ------------------ | --------------------------------- |
+| Type check | `npx tsc --noEmit` | PASS                              |
+| Tests      | `npm test`         | PASS — 39/39 tests across 6 files |
+| Lint       | `npx eslint .`     | PASS                              |
 
 ## Acceptance criteria
 
