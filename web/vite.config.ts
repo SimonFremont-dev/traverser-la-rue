@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { defaultExclude, defineConfig } from "vitest/config";
 
 // The Go API serves the built files from web/static: `/` returns
 // web/static/index.html and `/static/*` the assets (see internal/api/handlers.go).
@@ -26,5 +26,14 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // e2e/ specs run under Playwright, not Vitest
+    exclude: [...defaultExclude, "e2e/**"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "html", "lcov"],
+      reportsDirectory: "coverage",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}"],
+    },
   },
 });

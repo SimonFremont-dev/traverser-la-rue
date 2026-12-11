@@ -1,6 +1,6 @@
 SETUP_CMD = go mod download && (cd web && npm install)
 RUN_CMD = go run ./cmd/traverser-la-rue
-TEST_CMD = go test ./... && (cd web && npm test)
+TEST_CMD = go test ./... && (cd web && npm test && npm run test:e2e)
 # --new-from-rev baselines against the master branch: only issues introduced
 # by the current PR fail the gate. origin/master is used because CI clones
 # (fetch-depth: 0) only have the remote-tracking ref, and golangci-lint v2

@@ -72,6 +72,8 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@v2
       - run: make setup
+      - name: install Playwright browser
+        run: cd web && npx playwright install --with-deps chromium
       - run: make test
 
   build:
