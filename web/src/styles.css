@@ -99,6 +99,7 @@ label {
 input[type="url"],
 input[type="text"],
 input[type="email"],
+input[type="date"],
 input[type="file"],
 select,
 textarea {
