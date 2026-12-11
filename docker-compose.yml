@@ -21,7 +21,7 @@ services:
       - traverser-la-rue-network
 
   postgres:
-    image: postgres:16
+    image: postgres:16-alpine
     container_name: traverser-la-rue-postgres
     restart: unless-stopped
     environment:

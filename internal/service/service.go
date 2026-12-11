@@ -356,6 +356,58 @@ func (s *Service) GetAllProfiles() ([]*models.Profile, error) {
 	return s.repo.GetAllProfiles()
 }
 
+// ErrNoProfile is returned when no profile exists in the database yet.
+var ErrNoProfile = errors.New("no profile exists")
+
+// errProfileExists is returned when a profile already exists.
+var errProfileExists = errors.New("profile already exists")
+
+// GetSingleProfile returns the single profile, or ErrNoProfile when none exists.
+func (s *Service) GetSingleProfile() (*models.Profile, error) {
+	profile, err := s.repo.GetSingleProfile()
+	if err != nil {
+		if errors.Is(err, repository.ErrProfileNotFound) {
+			return nil, ErrNoProfile
+		}
+
+		return nil, fmt.Errorf("failed to get single profile: %w", err)
+	}
+
+	// Load full profile with nested data
+	full, err := s.repo.GetProfile(profile.ID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load full profile: %w", err)
+	}
+
+	return full, nil
+}
+
+// CreateSingleProfile creates the profile only when none exists yet.
+func (s *Service) CreateSingleProfile(profile *models.Profile) error {
+	has, err := s.repo.HasProfile()
+	if err != nil {
+		return fmt.Errorf("failed to check profile existence: %w", err)
+	}
+
+	if has {
+		return errProfileExists
+	}
+
+	return wrapRepoOp("failed to create profile", s.repo.CreateProfile(profile))
+}
+
+// UpdateSingleProfile updates the single profile.
+func (s *Service) UpdateSingleProfile(profile *models.Profile) error {
+	existing, err := s.repo.GetSingleProfile()
+	if err != nil {
+		return fmt.Errorf("failed to get single profile: %w", err)
+	}
+
+	profile.ID = existing.ID
+
+	return wrapRepoOp("failed to update profile", s.repo.UpdateProfile(profile))
+}
+
 // GetProfileSkills returns all custom skills for a profile
 func (s *Service) GetProfileSkills(profileID int) ([]models.CustomSkill, error) {
 	return s.repo.GetProfileCustomSkills(profileID)
@@ -387,12 +439,12 @@ func (s *Service) GetAllSkills() ([]models.SkillWithDetails, error) {
 
 // CreateProfile creates a new profile in SQLite
 func (s *Service) CreateProfile(profile *models.Profile) error {
-	return s.repo.CreateProfile(profile)
+	return wrapRepoOp("failed to create profile", s.repo.CreateProfile(profile))
 }
 
 // UpdateProfile updates a profile in SQLite
 func (s *Service) UpdateProfile(profile *models.Profile) error {
-	return s.repo.UpdateProfile(profile)
+	return wrapRepoOp("failed to update profile", s.repo.UpdateProfile(profile))
 }
 
 // Service-level constants for export and search.

@@ -17,8 +17,17 @@ import type {
   UpdateItemRequest,
 } from "./types";
 
+function normalizeProfile(p: Profile): Profile {
+  return {
+    ...p,
+    experiences: p.experiences ?? [],
+    education: p.education ?? [],
+    projects: p.projects ?? [],
+    custom_skills: p.custom_skills ?? [],
+  };
+}
+
 export default function App() {
-  const [profiles, setProfiles] = useState<Profile[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [selected, setSelected] = useState<SelectedItem | null>(null);
   const [keywords, setKeywords] = useState<string[]>([]);
@@ -27,7 +36,9 @@ export default function App() {
   const [loadingMessage, setLoadingMessage] = useState("Processing...");
   const [toast, setToast] = useState<Toast | null>(null);
   const [newName, setNewName] = useState("");
+  const [newFamilyName, setNewFamilyName] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [newPhone, setNewPhone] = useState("");
 
   const showToast = useCallback((message: string, kind: Toast["kind"]) => {
     setToast({ message, kind });
@@ -61,23 +72,21 @@ export default function App() {
 
   const loadProfile = useCallback(async (id: number) => {
     const full = await api.getProfile(id);
-    setProfile(full);
+    setProfile(normalizeProfile(full));
     setSelected(null);
   }, []);
 
   useEffect(() => {
     void (async () => {
       try {
-        const list = await api.listProfiles();
-        setProfiles(list);
-        if (list.length > 0) {
-          await loadProfile(list[0].id);
-        }
+        const single = await api.getSingleProfile();
+        setProfile(normalizeProfile(single));
+        setSelected(null);
       } catch {
-        // the app still works without the database
+        // 404 means no profile yet — show the creation form
       }
     })();
-  }, [loadProfile]);
+  }, []);
 
   const refresh = useCallback(async () => {
     if (profile) {
@@ -85,11 +94,10 @@ export default function App() {
     }
   }, [loadProfile, profile]);
 
-  const onSelectProfile = (id: number) =>
-    void run("Loading profile...", () => loadProfile(id));
-
-  const onProfileFieldChange = (field: "name" | "email", value: string) =>
-    setProfile((prev) => (prev ? { ...prev, [field]: value } : prev));
+  const onProfileFieldChange = (
+    field: "name" | "family_name" | "email" | "phone",
+    value: string,
+  ) => setProfile((prev) => (prev ? { ...prev, [field]: value } : prev));
 
   const onAddItem = (kind: EntityKind, body: CreateItemRequest) =>
     void run("Adding item...", async () => {
@@ -189,12 +197,15 @@ export default function App() {
   const onSave = () =>
     void run("Saving profile...", async () => {
       if (!profile) {
-        throw new Error("Please select a profile first");
+        throw new Error("No profile to save");
       }
-      await api.updateProfile(profile.id, {
+      const updated = await api.updateSingleProfile({
         name: profile.name,
+        family_name: profile.family_name,
         email: profile.email,
+        phone: profile.phone,
       });
+      setProfile(normalizeProfile(updated));
       showToast("Profile saved!", "info");
     });
 
@@ -276,14 +287,17 @@ export default function App() {
       if (!newEmail.includes("@")) {
         throw new Error("Please enter a valid email address");
       }
-      const created = await api.createProfile({
+      const created = await api.createSingleProfile({
         name: newName.trim(),
+        family_name: newFamilyName.trim(),
         email: newEmail.trim(),
+        phone: newPhone.trim() || undefined,
       });
-      setProfiles(await api.listProfiles());
-      await loadProfile(created.id);
+      setProfile(normalizeProfile(created));
       setNewName("");
+      setNewFamilyName("");
       setNewEmail("");
+      setNewPhone("");
       showToast(`Profile "${created.name}" created!`, "info");
     });
 
@@ -306,10 +320,8 @@ export default function App() {
           {profile ? (
             <MainPanel
               profile={profile}
-              profiles={profiles}
               selected={selected}
               matchResult={matchResult}
-              onSelectProfile={onSelectProfile}
               onProfileFieldChange={onProfileFieldChange}
               onSelectItem={setSelected}
               onAddItem={onAddItem}
@@ -332,12 +344,30 @@ export default function App() {
                 />
               </div>
               <div className="input-group">
+                <label htmlFor="new-profile-family-name">Family name:</label>
+                <input
+                  type="text"
+                  id="new-profile-family-name"
+                  value={newFamilyName}
+                  onChange={(e) => setNewFamilyName(e.target.value)}
+                />
+              </div>
+              <div className="input-group">
                 <label htmlFor="new-profile-email">Email:</label>
                 <input
                   type="email"
                   id="new-profile-email"
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
+                />
+              </div>
+              <div className="input-group">
+                <label htmlFor="new-profile-phone">Phone:</label>
+                <input
+                  type="tel"
+                  id="new-profile-phone"
+                  value={newPhone}
+                  onChange={(e) => setNewPhone(e.target.value)}
                 />
               </div>
               <button onClick={createProfile} className="btn btn-success">

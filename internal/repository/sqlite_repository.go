@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -200,6 +201,12 @@ func (r *SQLiteRepository) InitSchema() error {
 		return fmt.Errorf("failed to create schema: %w", err)
 	}
 
+	// Migrate: add family_name and phone columns if they don't exist yet
+	err = r.migrateProfileColumns()
+	if err != nil {
+		return fmt.Errorf("failed to migrate profile columns: %w", err)
+	}
+
 	return nil
 }
 
@@ -228,8 +235,8 @@ func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 
 	// Insert profile
 	result, err := tx.Exec(
-		"INSERT INTO profiles (name, email) VALUES (?, ?)",
-		profile.Name, profile.Email,
+		"INSERT INTO profiles (name, family_name, email, phone) VALUES (?, ?, ?, ?)",
+		profile.Name, profile.FamilyName, profile.Email, profile.Phone,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to insert profile: %w", err)
@@ -312,12 +319,19 @@ func nullableString(s string) any {
 
 // GetProfile retrieves a profile by ID
 func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
-	profile := &models.Profile{}
+	//nolint:exhaustruct,exhaustruct_v5 // slices initialized; scalar fields scanned below
+	profile := &models.Profile{
+		Skills:       []models.ProfileSkill{},
+		CustomSkills: []models.CustomSkill{},
+		Experience:   []models.ProfileExperience{},
+		Education:    []models.ProfileEducation{},
+		Projects:     []models.Project{},
+	}
 
 	// Get profile
 	err := r.db.QueryRow(
-		"SELECT id, name, email FROM profiles WHERE id = ?", id,
-	).Scan(&profile.ID, &profile.Name, &profile.Email)
+		"SELECT id, name, family_name, email, COALESCE(phone, '') AS phone FROM profiles WHERE id = ?", id,
+	).Scan(&profile.ID, &profile.Name, &profile.FamilyName, &profile.Email, &profile.Phone)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("profile not found")
@@ -473,8 +487,8 @@ func (r *SQLiteRepository) UpdateProfile(profile *models.Profile) error {
 
 	// Update profile
 	_, err = tx.Exec(
-		"UPDATE profiles SET name = ?, email = ? WHERE id = ?",
-		profile.Name, profile.Email, profile.ID,
+		"UPDATE profiles SET name = ?, family_name = ?, email = ?, phone = ? WHERE id = ?",
+		profile.Name, profile.FamilyName, profile.Email, profile.Phone, profile.ID,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to update profile: %w", err)
@@ -707,19 +721,31 @@ func (r *SQLiteRepository) SaveResume(resume *models.Resume) error {
 
 // GetAllProfiles returns all profiles
 func (r *SQLiteRepository) GetAllProfiles() ([]*models.Profile, error) {
-	rows, err := r.db.Query("SELECT id, name, email FROM profiles")
+	query := "SELECT id, name, family_name, email, COALESCE(phone, '') AS phone FROM profiles"
+
+	rows, err := r.db.QueryContext(context.Background(), query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get profiles: %w", err)
 	}
-	defer rows.Close()
+
+	defer func() { _ = rows.Close() }()
 
 	var profiles []*models.Profile
+
 	for rows.Next() {
 		profile := &models.Profile{}
-		if err := rows.Scan(&profile.ID, &profile.Name, &profile.Email); err != nil {
+
+		err = rows.Scan(&profile.ID, &profile.Name, &profile.FamilyName, &profile.Email, &profile.Phone)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan profile: %w", err)
 		}
+
 		profiles = append(profiles, profile)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("failed to iterate profiles: %w", err)
 	}
 
 	return profiles, nil
@@ -1036,6 +1062,8 @@ func (r *SQLiteRepository) DeleteCustomSkill(profileID, skillID int) error {
 
 // deleteEntityWithSkills deletes an entity's skill links and the entity itself
 // in a single transaction.
+//
+//nolint:funcorder // pre-existing unexported helper, kept before new exported methods
 func (r *SQLiteRepository) deleteEntityWithSkills(
 	entityType string,
 	entityID int,
@@ -1065,6 +1093,126 @@ func (r *SQLiteRepository) deleteEntityWithSkills(
 	err = txn.Commit()
 	if err != nil {
 		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	return nil
+}
+
+// --- Single-profile operations ---.
+
+// errProfileAlreadyExists is returned when trying to create a second profile.
+var errProfileAlreadyExists = errors.New("profile already exists")
+
+// ErrProfileNotFound is returned when no profile row exists.
+var ErrProfileNotFound = errors.New("profile not found")
+
+// GetSingleProfile returns the first (and only) profile, or errProfileNotFound if none exists.
+func (r *SQLiteRepository) GetSingleProfile() (*models.Profile, error) {
+	//nolint:exhaustruct,exhaustruct_v5 // scanned field by field below
+	profile := &models.Profile{}
+
+	err := r.db.QueryRowContext(
+		context.Background(),
+		"SELECT id, name, family_name, email, COALESCE(phone, '') AS phone FROM profiles ORDER BY id LIMIT 1",
+	).Scan(&profile.ID, &profile.Name, &profile.FamilyName, &profile.Email, &profile.Phone)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrProfileNotFound
+		}
+
+		return nil, fmt.Errorf("failed to get single profile: %w", err)
+	}
+
+	return profile, nil
+}
+
+// HasProfile returns true when a profile row exists.
+func (r *SQLiteRepository) HasProfile() (bool, error) {
+	var count int
+
+	err := r.db.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM profiles").Scan(&count)
+	if err != nil {
+		return false, fmt.Errorf("failed to count profiles: %w", err)
+	}
+
+	return count > 0, nil
+}
+
+// CreateSingleProfile creates the profile only when none exists yet.
+func (r *SQLiteRepository) CreateSingleProfile(profile *models.Profile) error {
+	has, err := r.HasProfile()
+	if err != nil {
+		return err
+	}
+
+	if has {
+		return errProfileAlreadyExists
+	}
+
+	return r.CreateProfile(profile)
+}
+
+// UpdateSingleProfile updates the first (and only) profile.
+func (r *SQLiteRepository) UpdateSingleProfile(profile *models.Profile) error {
+	existing, err := r.GetSingleProfile()
+	if err != nil {
+		return err
+	}
+
+	profile.ID = existing.ID
+
+	return r.UpdateProfile(profile)
+}
+
+// migrateProfileColumns adds family_name and phone columns to the profiles
+// table when upgrading from an older schema (SQLite has no ADD COLUMN IF NOT EXISTS).
+func (r *SQLiteRepository) migrateProfileColumns() error {
+	rows, err := r.db.QueryContext(context.Background(), "PRAGMA table_info(profiles)")
+	if err != nil {
+		return fmt.Errorf("failed to inspect profiles table: %w", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	columns := make(map[string]bool)
+
+	for rows.Next() {
+		var (
+			cid       int
+			name      string
+			ctype     string
+			notnull   int
+			dfltValue any
+			pk        int
+		)
+
+		err = rows.Scan(&cid, &name, &ctype, &notnull, &dfltValue, &pk)
+		if err != nil {
+			return fmt.Errorf("failed to scan column info: %w", err)
+		}
+
+		columns[name] = true
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return fmt.Errorf("failed to iterate columns: %w", err)
+	}
+
+	if !columns["family_name"] {
+		alterSQL := "ALTER TABLE profiles ADD COLUMN family_name TEXT NOT NULL DEFAULT ''"
+
+		_, err = r.db.ExecContext(context.Background(), alterSQL)
+		if err != nil {
+			return fmt.Errorf("failed to add family_name column: %w", err)
+		}
+	}
+
+	if !columns["phone"] {
+		_, err = r.db.ExecContext(context.Background(), "ALTER TABLE profiles ADD COLUMN phone TEXT")
+		if err != nil {
+			return fmt.Errorf("failed to add phone column: %w", err)
+		}
 	}
 
 	return nil

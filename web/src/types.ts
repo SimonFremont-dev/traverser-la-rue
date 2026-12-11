@@ -1,7 +1,9 @@
 export interface Profile {
   id: number;
   name: string;
+  family_name: string;
   email: string;
+  phone?: string;
   experiences: Experience[];
   education: Education[];
   projects: Project[];
@@ -86,12 +88,16 @@ export interface SelectedItem {
 
 export interface CreateProfileRequest {
   name: string;
+  family_name: string;
   email: string;
+  phone?: string;
 }
 
 export interface UpdateProfileRequest {
   name?: string;
+  family_name?: string;
   email?: string;
+  phone?: string;
 }
 
 export interface CreateExperienceRequest {

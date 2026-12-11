@@ -7,7 +7,8 @@ import type { MatchResult, Profile, SelectedItem } from "../types";
 
 const profile: Profile = {
   id: 1,
-  name: "Jane Doe",
+  name: "Jane",
+  family_name: "Doe",
   email: "jane@example.com",
   experiences: [
     {
@@ -52,10 +53,8 @@ const profile: Profile = {
 function renderPanel(overrides: Partial<Parameters<typeof MainPanel>[0]> = {}) {
   const props: Parameters<typeof MainPanel>[0] = {
     profile,
-    profiles: [profile],
     selected: null,
     matchResult: null,
-    onSelectProfile: vi.fn(),
     onProfileFieldChange: vi.fn(),
     onSelectItem: vi.fn(),
     onAddItem: vi.fn(),
@@ -72,7 +71,8 @@ function renderPanel(overrides: Partial<Parameters<typeof MainPanel>[0]> = {}) {
 
 test("renders profile name and email inputs plus all item sections", () => {
   renderPanel();
-  expect(screen.getByLabelText(/^name/i)).toHaveProperty("value", "Jane Doe");
+  expect(screen.getByLabelText(/^name/i)).toHaveProperty("value", "Jane");
+  expect(screen.getByLabelText(/family name/i)).toHaveProperty("value", "Doe");
   expect(screen.getByLabelText(/email/i)).toHaveProperty(
     "value",
     "jane@example.com",
@@ -122,10 +122,8 @@ test("no include checkboxes before matching; checkboxes appear after match", () 
   const { unmount } = render(
     <MainPanel
       profile={profile}
-      profiles={[profile]}
       selected={null}
       matchResult={null}
-      onSelectProfile={vi.fn()}
       onProfileFieldChange={vi.fn()}
       onSelectItem={vi.fn()}
       onAddItem={vi.fn()}
@@ -163,10 +161,8 @@ test("common skills are highlighted when matched", () => {
   const { container } = render(
     <MainPanel
       profile={profile}
-      profiles={[profile]}
       selected={null}
       matchResult={matchResult}
-      onSelectProfile={vi.fn()}
       onProfileFieldChange={vi.fn()}
       onSelectItem={vi.fn()}
       onAddItem={vi.fn()}

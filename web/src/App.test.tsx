@@ -17,7 +17,8 @@ afterEach(() => {
 function stubApiFetch() {
   const profile = {
     id: 1,
-    name: "Jane Doe",
+    name: "Jane",
+    family_name: "Doe",
     email: "jane@example.com",
     experiences: [
       {
@@ -38,8 +39,8 @@ function stubApiFetch() {
     "fetch",
     vi.fn().mockImplementation((url: string) => {
       let payload: unknown = [];
-      if (url === "/api/profiles") {
-        payload = [profile];
+      if (url === "/api/profile") {
+        payload = profile;
       } else if (url === "/api/profiles/1") {
         payload = profile;
       } else if (url === "/api/skills") {

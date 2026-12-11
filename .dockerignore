@@ -11,9 +11,15 @@ __pycache__/
 *.pyc
 .venv/
 docker-compose.yml
+docker-compose.dev.yml
 .dockerignore
 .devcontainer/
 coverage.out
 *.test
 *.out
 web/static
+web/node_modules
+tmp/
+.air.toml
+Dockerfile.dev
+web/Dockerfile.dev
