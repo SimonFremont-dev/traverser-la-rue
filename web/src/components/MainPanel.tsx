@@ -248,18 +248,24 @@ function AddExperienceForm({
         onChange={(e) => setCompany(e.target.value)}
       />
       <div className="inline-actions">
-        <input
-          aria-label="Start date"
-          type="month"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-        />
-        <input
-          aria-label="End date"
-          type="month"
-          value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
-        />
+        <div className="input-group" style={{ flex: 1, marginBottom: 0 }}>
+          <label htmlFor="add-exp-start">Start date:</label>
+          <input
+            id="add-exp-start"
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+          />
+        </div>
+        <div className="input-group" style={{ flex: 1, marginBottom: 0 }}>
+          <label htmlFor="add-exp-end">End date:</label>
+          <input
+            id="add-exp-end"
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+          />
+        </div>
       </div>
       <textarea
         aria-label="Description"
