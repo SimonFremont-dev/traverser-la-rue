@@ -65,6 +65,15 @@ func TestMatchProfileToKeywordsCommonSkills(t *testing.T) {
 	if err := s.repo.LinkSkillToEntity("experience", exp.ID, models.SkillRef{ID: 9, Name: "Kubernetes", Source: "db"}); err != nil {
 		t.Fatalf("LinkSkillToEntity failed: %v", err)
 	}
+	// Reload profile to get assigned custom skill IDs, then link "Go" to the experience
+	full, err := s.GetProfile(profile.ID)
+	if err != nil {
+		t.Fatalf("GetProfile failed: %v", err)
+	}
+	goSkill := full.CustomSkills[0] // "Go"
+	if err := s.repo.LinkSkillToEntity("experience", exp.ID, models.SkillRef{ID: goSkill.ID, Name: goSkill.Name, Source: "custom"}); err != nil {
+		t.Fatalf("LinkSkillToEntity Go failed: %v", err)
+	}
 
 	resp, err := s.MatchProfileToKeywords(profile.ID, []string{"go", "Kubernetes", "Rust"})
 	if err != nil {
@@ -255,5 +264,175 @@ func TestEntityCRUDService(t *testing.T) {
 		if e.ID == exp.ID {
 			t.Error("experience should have been deleted")
 		}
+	}
+}
+
+func TestExtractKeywordsIncludesCustomSkills(t *testing.T) {
+	s := newTestService(t)
+	profile := seedProfile(t, s)
+
+	// seedProfile adds custom skills "Go" and "Docker".
+	// Without profileID, only DB dictionary names are candidates (empty here).
+	kws, err := s.ExtractKeywords("I use Go and Docker daily", 0)
+	if err != nil {
+		t.Fatalf("ExtractKeywords failed: %v", err)
+	}
+	if len(kws) != 0 {
+		t.Errorf("expected no keywords without profileID (no DB skills), got %v", kws)
+	}
+
+	// With profileID, custom skill names are candidates and should be detected.
+	kws, err = s.ExtractKeywords("I use Go and Docker daily", profile.ID)
+	if err != nil {
+		t.Fatalf("ExtractKeywords failed: %v", err)
+	}
+	found := map[string]bool{}
+	for _, kw := range kws {
+		found[kw] = true
+	}
+	if !found["Go"] {
+		t.Errorf("expected Go in extracted keywords, got %v", kws)
+	}
+	if !found["Docker"] {
+		t.Errorf("expected Docker in extracted keywords, got %v", kws)
+	}
+}
+
+func TestExtractKeywordsCustomSkillNotInText(t *testing.T) {
+	s := newTestService(t)
+	profile := seedProfile(t, s)
+
+	// Text does not mention any custom skill — should return empty.
+	kws, err := s.ExtractKeywords("I love cooking and gardening", profile.ID)
+	if err != nil {
+		t.Fatalf("ExtractKeywords failed: %v", err)
+	}
+	if len(kws) != 0 {
+		t.Errorf("expected no keywords, got %v", kws)
+	}
+}
+
+func TestDetectionOnlySkillExtractedButNotMatched(t *testing.T) {
+	s := newTestService(t)
+	profile := seedProfile(t, s)
+
+	// Add a detection-only custom skill (as if from offer text selection)
+	detectionSkill := &models.CustomSkill{Name: "Terraform", DetectionOnly: true}
+	if err := s.repo.AddCustomSkill(profile.ID, detectionSkill); err != nil {
+		t.Fatalf("AddCustomSkill failed: %v", err)
+	}
+
+	// Extraction should detect Terraform (all custom skill names are candidates)
+	kws, err := s.ExtractKeywords("We use Terraform and Go", profile.ID)
+	if err != nil {
+		t.Fatalf("ExtractKeywords failed: %v", err)
+	}
+	found := map[string]bool{}
+	for _, kw := range kws {
+		found[kw] = true
+	}
+	if !found["Terraform"] {
+		t.Errorf("expected Terraform detected in extraction, got %v", kws)
+	}
+	if !found["Go"] {
+		t.Errorf("expected Go detected in extraction, got %v", kws)
+	}
+
+	// Link Go to an experience so it is entity-backed and matchable
+	exp := &models.ProfileExperience{Company: "Tmp", Position: "Dev", StartDate: "2024-01"}
+	if err := s.repo.AddExperience(profile.ID, exp); err != nil {
+		t.Fatalf("AddExperience failed: %v", err)
+	}
+	goSkill := profile.CustomSkills[0] // "Go"
+	if err := s.repo.LinkSkillToEntity("experience", exp.ID, models.SkillRef{ID: goSkill.ID, Name: goSkill.Name, Source: "custom"}); err != nil {
+		t.Fatalf("LinkSkillToEntity Go failed: %v", err)
+	}
+
+	// Matching: Go should match (entity-linked), Terraform should NOT (detection-only, not linked)
+	resp, err := s.MatchProfileToKeywords(profile.ID, []string{"Terraform", "Go"})
+	if err != nil {
+		t.Fatalf("MatchProfileToKeywords failed: %v", err)
+	}
+	matched := map[string]bool{}
+	for _, ms := range resp.MatchedSkills {
+		matched[strings.ToLower(ms.SkillName)] = true
+	}
+	if !matched["go"] {
+		t.Errorf("expected Go matched, got %+v", resp.MatchedSkills)
+	}
+	if matched["terraform"] {
+		t.Errorf("Terraform is detection-only, should NOT be matched, got %+v", resp.MatchedSkills)
+	}
+	if len(resp.UnmatchedKeywords) != 1 || resp.UnmatchedKeywords[0] != "Terraform" {
+		t.Errorf("expected [Terraform] unmatched, got %v", resp.UnmatchedKeywords)
+	}
+}
+
+func TestCreateCustomSkillDetectionOnlyIdempotent(t *testing.T) {
+	s := newTestService(t)
+	profile := seedProfile(t, s)
+
+	// First creation as detection-only succeeds
+	skill := &models.CustomSkill{Name: "RabbitMQ", DetectionOnly: true}
+	if err := s.CreateCustomSkill(profile.ID, skill); err != nil {
+		t.Fatalf("first CreateCustomSkill failed: %v", err)
+	}
+
+	// Second creation with detection_only=true is idempotent (no error)
+	skill2 := &models.CustomSkill{Name: "RabbitMQ", DetectionOnly: true}
+	if err := s.CreateCustomSkill(profile.ID, skill2); err != nil {
+		t.Errorf("idempotent CreateCustomSkill should not fail, got: %v", err)
+	}
+
+	// Non-detection-only duplicate still errors
+	skill3 := &models.CustomSkill{Name: "RabbitMQ"}
+	if err := s.CreateCustomSkill(profile.ID, skill3); err == nil {
+		t.Error("non-detection-only duplicate should fail with errSkillAlreadyExists")
+	}
+}
+
+func TestStandaloneSkillsDoNotMatchOnlyEntityLinked(t *testing.T) {
+	s := newTestService(t)
+	profile := seedProfile(t, s)
+
+	// seedProfile adds custom skills "Go" and "Docker" but does NOT link them
+	// to any entity. They should NOT match.
+	resp, err := s.MatchProfileToKeywords(profile.ID, []string{"Go", "Docker"})
+	if err != nil {
+		t.Fatalf("MatchProfileToKeywords failed: %v", err)
+	}
+	if len(resp.MatchedSkills) != 0 {
+		t.Errorf("standalone custom skills should NOT match, got %+v", resp.MatchedSkills)
+	}
+	if len(resp.UnmatchedKeywords) != 2 {
+		t.Errorf("expected both Go and Docker unmatched, got %v", resp.UnmatchedKeywords)
+	}
+
+	// Now link Go to an experience — it should match
+	exp := &models.ProfileExperience{Company: "Tmp", Position: "Dev", StartDate: "2024-01"}
+	if err := s.repo.AddExperience(profile.ID, exp); err != nil {
+		t.Fatalf("AddExperience failed: %v", err)
+	}
+	goSkill := profile.CustomSkills[0] // "Go"
+	if err := s.repo.LinkSkillToEntity("experience", exp.ID, models.SkillRef{ID: goSkill.ID, Name: goSkill.Name, Source: "custom"}); err != nil {
+		t.Fatalf("LinkSkillToEntity failed: %v", err)
+	}
+
+	resp, err = s.MatchProfileToKeywords(profile.ID, []string{"Go", "Docker"})
+	if err != nil {
+		t.Fatalf("MatchProfileToKeywords failed: %v", err)
+	}
+	matched := map[string]bool{}
+	for _, ms := range resp.MatchedSkills {
+		matched[strings.ToLower(ms.SkillName)] = true
+	}
+	if !matched["go"] {
+		t.Errorf("entity-linked Go should match, got %+v", resp.MatchedSkills)
+	}
+	if matched["docker"] {
+		t.Errorf("standalone Docker should NOT match, got %+v", resp.MatchedSkills)
+	}
+	if len(resp.UnmatchedKeywords) != 1 || resp.UnmatchedKeywords[0] != "Docker" {
+		t.Errorf("expected [Docker] unmatched, got %v", resp.UnmatchedKeywords)
 	}
 }

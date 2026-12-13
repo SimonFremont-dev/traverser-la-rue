@@ -227,10 +227,15 @@ export const api = {
   },
 
   // ---- job offer processing ----
-  extractKeywords: async (text: string): Promise<string[]> => {
+  extractKeywords: async (
+    text: string,
+    profileId?: number,
+  ): Promise<string[]> => {
     const data = await request<{ keywords?: string[] }>(
       "/extract-keywords",
-      jsonInit({ text }),
+      jsonInit(
+        profileId !== undefined ? { text, profile_id: profileId } : { text },
+      ),
     );
     return data.keywords ?? [];
   },

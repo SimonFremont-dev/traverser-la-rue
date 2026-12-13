@@ -153,9 +153,14 @@ type JobOffer struct {
 	RawContent   string `json:"raw_content,omitempty"`
 }
 
-// KeywordExtractionRequest represents a request to extract keywords from text
+// KeywordExtractionRequest represents a request to extract keywords from text.
+// ProfileID is optional: when set, the profile's custom skill names are also
+// used as extraction candidates so custom skills are detected in offers.
+//
+//nolint:tagliatelle // snake_case json tags are the API contract
 type KeywordExtractionRequest struct {
-	Text string `json:"text"`
+	Text      string `json:"text"`
+	ProfileID int    `json:"profile_id,omitempty"`
 }
 
 // KeywordExtractionResponse contains extracted keywords
@@ -293,13 +298,17 @@ type KeywordConfig struct {
 	MatchThreshold float64 `json:"match_threshold"`
 }
 
-// CustomSkill represents a user-defined custom skill
+// CustomSkill represents a user-defined custom skill.
+// DetectionOnly marks skills added from offer text selection: they are used
+// as keyword-extraction candidates (detected in offers) but are NOT matched
+// against the profile — the user does not possess them yet.
 type CustomSkill struct {
 	ID              int    `json:"id"`
 	Name            string `json:"name"`
 	Category        string `json:"category,omitempty"`
 	Proficiency     string `json:"proficiency,omitempty"`
 	YearsExperience int    `json:"years_experience,omitempty"`
+	DetectionOnly   bool   `json:"detection_only,omitempty"` //nolint:tagliatelle // snake_case is the API contract
 	CreatedAt       string `json:"created_at,omitempty"`
 }
 

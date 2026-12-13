@@ -152,6 +152,7 @@ func (r *SQLiteRepository) InitSchema() error {
 		category TEXT,
 		proficiency TEXT CHECK(proficiency IN ('Beginner', 'Intermediate', 'Advanced', 'Expert')),
 		years_experience INTEGER DEFAULT 0,
+		detection_only BOOLEAN DEFAULT FALSE,
 		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 		FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE,
 		UNIQUE(profile_id, name COLLATE NOCASE)
@@ -205,6 +206,11 @@ func (r *SQLiteRepository) InitSchema() error {
 	err = r.migrateProfileColumns()
 	if err != nil {
 		return fmt.Errorf("failed to migrate profile columns: %w", err)
+	}
+
+	err = r.migrateCustomSkillsColumns()
+	if err != nil {
+		return fmt.Errorf("failed to migrate custom_skills columns: %w", err)
 	}
 
 	return nil
@@ -296,8 +302,10 @@ func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 	// Insert custom skills
 	for _, skill := range profile.CustomSkills {
 		_, err := tx.Exec(
-			"INSERT INTO custom_skills (profile_id, name, category, proficiency, years_experience) VALUES (?, ?, ?, ?, ?)",
+			"INSERT INTO custom_skills (profile_id, name, category, proficiency, years_experience, detection_only) "+
+				"VALUES (?, ?, ?, ?, ?, ?)",
 			profileID, skill.Name, skill.Category, nullableString(skill.Proficiency), skill.YearsExperience,
+			skill.DetectionOnly,
 		)
 		if err != nil {
 			return fmt.Errorf("failed to insert custom skill: %w", err)
@@ -424,7 +432,8 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 
 	// Get custom skills
 	rows, err = r.db.Query(
-		"SELECT id, name, category, proficiency, years_experience, created_at FROM custom_skills WHERE profile_id = ?", id,
+		"SELECT id, name, category, proficiency, years_experience, detection_only, created_at "+
+			"FROM custom_skills WHERE profile_id = ?", id,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get custom skills: %w", err)
@@ -434,15 +443,20 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 	for rows.Next() {
 		skill := models.CustomSkill{}
 
-		var category, proficiency sql.NullString
+		var (
+			category, proficiency sql.NullString
+			detectionOnly         bool
+		)
 
-		err := rows.Scan(&skill.ID, &skill.Name, &category, &proficiency, &skill.YearsExperience, &skill.CreatedAt)
+		err := rows.Scan(&skill.ID, &skill.Name, &category, &proficiency, &skill.YearsExperience,
+			&detectionOnly, &skill.CreatedAt)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan custom skill: %w", err)
 		}
 
 		skill.Category = category.String
 		skill.Proficiency = proficiency.String
+		skill.DetectionOnly = detectionOnly
 		profile.CustomSkills = append(profile.CustomSkills, skill)
 	}
 
@@ -567,8 +581,10 @@ func (r *SQLiteRepository) UpdateProfile(profile *models.Profile) error {
 
 	for _, skill := range profile.CustomSkills {
 		_, err := tx.Exec(
-			"INSERT INTO custom_skills (profile_id, name, category, proficiency, years_experience) VALUES (?, ?, ?, ?, ?)",
+			"INSERT INTO custom_skills (profile_id, name, category, proficiency, years_experience, detection_only) "+
+				"VALUES (?, ?, ?, ?, ?, ?)",
 			profile.ID, skill.Name, skill.Category, nullableString(skill.Proficiency), skill.YearsExperience,
+			skill.DetectionOnly,
 		)
 		if err != nil {
 			return fmt.Errorf("failed to insert custom skill: %w", err)
@@ -768,8 +784,10 @@ func (r *SQLiteRepository) CheckCustomSkillExists(profileID int, skillName strin
 func (r *SQLiteRepository) AddCustomSkill(profileID int, skill *models.CustomSkill) error {
 	result, err := r.db.ExecContext(
 		context.Background(),
-		"INSERT INTO custom_skills (profile_id, name, category, proficiency, years_experience) VALUES (?, ?, ?, ?, ?)",
+		"INSERT INTO custom_skills (profile_id, name, category, proficiency, years_experience, detection_only) "+
+			"VALUES (?, ?, ?, ?, ?, ?)",
 		profileID, skill.Name, skill.Category, nullableString(skill.Proficiency), skill.YearsExperience,
+		skill.DetectionOnly,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to add custom skill: %w", err)
@@ -789,7 +807,8 @@ func (r *SQLiteRepository) GetProfileCustomSkills(profileID int) ([]models.Custo
 	var skills []models.CustomSkill
 
 	rows, err := r.db.Query(
-		"SELECT id, name, category, proficiency, years_experience, created_at FROM custom_skills WHERE profile_id = ?", profileID,
+		"SELECT id, name, category, proficiency, years_experience, detection_only, created_at "+
+			"FROM custom_skills WHERE profile_id = ?", profileID,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get custom skills: %w", err)
@@ -799,15 +818,20 @@ func (r *SQLiteRepository) GetProfileCustomSkills(profileID int) ([]models.Custo
 	for rows.Next() {
 		skill := models.CustomSkill{}
 
-		var category, proficiency sql.NullString
+		var (
+			category, proficiency sql.NullString
+			detectionOnly         bool
+		)
 
-		err := rows.Scan(&skill.ID, &skill.Name, &category, &proficiency, &skill.YearsExperience, &skill.CreatedAt)
+		err := rows.Scan(&skill.ID, &skill.Name, &category, &proficiency, &skill.YearsExperience,
+			&detectionOnly, &skill.CreatedAt)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan custom skill: %w", err)
 		}
 
 		skill.Category = category.String
 		skill.Proficiency = proficiency.String
+		skill.DetectionOnly = detectionOnly
 		skills = append(skills, skill)
 	}
 
@@ -1212,6 +1236,53 @@ func (r *SQLiteRepository) migrateProfileColumns() error {
 		_, err = r.db.ExecContext(context.Background(), "ALTER TABLE profiles ADD COLUMN phone TEXT")
 		if err != nil {
 			return fmt.Errorf("failed to add phone column: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// migrateCustomSkillsColumns adds detection_only to custom_skills if missing.
+func (r *SQLiteRepository) migrateCustomSkillsColumns() error {
+	rows, err := r.db.QueryContext(context.Background(), "PRAGMA table_info(custom_skills)")
+	if err != nil {
+		return fmt.Errorf("failed to inspect custom_skills table: %w", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	columns := make(map[string]bool)
+
+	for rows.Next() {
+		var (
+			cid       int
+			name      string
+			ctype     string
+			notnull   int
+			dfltValue any
+			pk        int
+		)
+
+		err = rows.Scan(&cid, &name, &ctype, &notnull, &dfltValue, &pk)
+		if err != nil {
+			return fmt.Errorf("failed to scan column info: %w", err)
+		}
+
+		columns[name] = true
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return fmt.Errorf("failed to iterate columns: %w", err)
+	}
+
+	if !columns["detection_only"] {
+		_, err = r.db.ExecContext(
+			context.Background(),
+			"ALTER TABLE custom_skills ADD COLUMN detection_only BOOLEAN DEFAULT FALSE",
+		)
+		if err != nil {
+			return fmt.Errorf("failed to add detection_only column: %w", err)
 		}
 	}
 

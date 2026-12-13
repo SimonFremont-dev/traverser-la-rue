@@ -30,8 +30,9 @@ func (e *Extractor) ExtractKeywords(text string) []string {
 	// Normalize text
 	text = strings.ToLower(text)
 
-	// Remove special characters but keep alphanumeric and spaces
-	regex := regexp.MustCompile(`[^a-zA-Z0-9\s-]`)
+	// Remove special characters but keep alphanumeric, spaces, hyphens,
+	// and +/# so skill names like "C++" and "C#" are preserved as whole words.
+	regex := regexp.MustCompile(`[^a-zA-Z0-9\s\-+#]`)
 	text = regex.ReplaceAllString(text, " ")
 
 	// Split into words
