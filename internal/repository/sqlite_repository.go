@@ -431,16 +431,19 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 	}
 
 	// Get custom skills
-	rows, err = r.db.Query(
+	rows, err = r.db.QueryContext(
+		context.Background(),
 		"SELECT id, name, category, proficiency, years_experience, detection_only, created_at "+
 			"FROM custom_skills WHERE profile_id = ?", id,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get custom skills: %w", err)
 	}
-	defer rows.Close()
+
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
+		//nolint:exhaustruct,exhaustruct_v5 // scanned field by field below
 		skill := models.CustomSkill{}
 
 		var (
@@ -491,16 +494,12 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 	return profile, nil
 }
 
-// UpdateProfile updates a profile
+// UpdateProfile updates only the scalar fields of a profile (name, family_name,
+// email, phone). Nested collections (experience, education, projects, skills)
+// are managed through their dedicated CRUD endpoints and must not be touched here.
 func (r *SQLiteRepository) UpdateProfile(profile *models.Profile) error {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback()
-
-	// Update profile
-	_, err = tx.Exec(
+	_, err := r.db.ExecContext(
+		context.Background(),
 		"UPDATE profiles SET name = ?, family_name = ?, email = ?, phone = ? WHERE id = ?",
 		profile.Name, profile.FamilyName, profile.Email, profile.Phone, profile.ID,
 	)
@@ -508,90 +507,7 @@ func (r *SQLiteRepository) UpdateProfile(profile *models.Profile) error {
 		return fmt.Errorf("failed to update profile: %w", err)
 	}
 
-	// Delete existing profile_skills and re-insert
-	_, err = tx.Exec("DELETE FROM profile_skills WHERE profile_id = ?", profile.ID)
-	if err != nil {
-		return fmt.Errorf("failed to delete profile_skills: %w", err)
-	}
-
-	for _, skill := range profile.Skills {
-		_, err := tx.Exec(
-			"INSERT INTO profile_skills (profile_id, skill_id, skill_name, skill_source_id, skill_type_id, proficiency, years_experience, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-			profile.ID, skill.SkillID, skill.SkillName, skill.SourceID, skill.TypeID, skill.Proficiency, skill.YearsExperience, skill.Notes,
-		)
-		if err != nil {
-			return fmt.Errorf("failed to insert skill: %w", err)
-		}
-	}
-
-	// Delete existing experience and re-insert
-	_, err = tx.Exec("DELETE FROM experience WHERE profile_id = ?", profile.ID)
-	if err != nil {
-		return fmt.Errorf("failed to delete experience: %w", err)
-	}
-
-	for _, exp := range profile.Experience {
-		_, err := tx.Exec(
-			"INSERT INTO experience (profile_id, company, position, start_date, end_date, current, description) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			profile.ID, exp.Company, exp.Position, exp.StartDate, exp.EndDate, exp.Current, exp.Description,
-		)
-		if err != nil {
-			return fmt.Errorf("failed to insert experience: %w", err)
-		}
-	}
-
-	// Delete existing education and re-insert
-	_, err = tx.Exec("DELETE FROM education WHERE profile_id = ?", profile.ID)
-	if err != nil {
-		return fmt.Errorf("failed to delete education: %w", err)
-	}
-
-	for _, edu := range profile.Education {
-		_, err := tx.Exec(
-			"INSERT INTO education (profile_id, institution, degree, field_of_study, start_date, end_date, gpa) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			profile.ID, edu.Institution, edu.Degree, edu.FieldOfStudy, edu.StartDate, edu.EndDate, edu.GPA,
-		)
-		if err != nil {
-			return fmt.Errorf("failed to insert education: %w", err)
-		}
-	}
-
-	// Delete existing projects and re-insert
-	_, err = tx.ExecContext(context.Background(), "DELETE FROM projects WHERE profile_id = ?", profile.ID)
-	if err != nil {
-		return fmt.Errorf("failed to delete projects: %w", err)
-	}
-
-	for _, proj := range profile.Projects {
-		_, err := tx.ExecContext(
-			context.Background(),
-			"INSERT INTO projects (profile_id, name, description, start_date, end_date) VALUES (?, ?, ?, ?, ?)",
-			profile.ID, proj.Name, proj.Description, proj.StartDate, proj.EndDate,
-		)
-		if err != nil {
-			return fmt.Errorf("failed to insert project: %w", err)
-		}
-	}
-
-	// Delete existing custom skills and re-insert
-	_, err = tx.Exec("DELETE FROM custom_skills WHERE profile_id = ?", profile.ID)
-	if err != nil {
-		return fmt.Errorf("failed to delete custom skills: %w", err)
-	}
-
-	for _, skill := range profile.CustomSkills {
-		_, err := tx.Exec(
-			"INSERT INTO custom_skills (profile_id, name, category, proficiency, years_experience, detection_only) "+
-				"VALUES (?, ?, ?, ?, ?, ?)",
-			profile.ID, skill.Name, skill.Category, nullableString(skill.Proficiency), skill.YearsExperience,
-			skill.DetectionOnly,
-		)
-		if err != nil {
-			return fmt.Errorf("failed to insert custom skill: %w", err)
-		}
-	}
-
-	return tx.Commit()
+	return nil
 }
 
 // AddSkill adds a skill to a profile
@@ -813,9 +729,11 @@ func (r *SQLiteRepository) GetProfileCustomSkills(profileID int) ([]models.Custo
 	if err != nil {
 		return nil, fmt.Errorf("failed to get custom skills: %w", err)
 	}
-	defer rows.Close()
+
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
+		//nolint:exhaustruct,exhaustruct_v5 // scanned field by field below
 		skill := models.CustomSkill{}
 
 		var (

@@ -304,3 +304,65 @@ func TestCreateProfileWithProjects(t *testing.T) {
 		t.Errorf("unexpected experience: %+v", got.Experience)
 	}
 }
+
+// TestUpdateProfilePreservesNestedData is a regression test: calling
+// UpdateProfile with only scalar fields must NOT delete experiences,
+// education, projects, or skills.
+func TestUpdateProfilePreservesNestedData(t *testing.T) {
+	repo := newTestRepo(t)
+	profile := createTestProfile(t, repo)
+
+	// Add nested data via dedicated CRUD endpoints
+	exp := &models.ProfileExperience{
+		Company:   "Acme",
+		Position:  "Engineer",
+		StartDate: "2020-01",
+		Current:   true,
+	}
+	if err := repo.AddExperience(profile.ID, exp); err != nil {
+		t.Fatalf("AddExperience failed: %v", err)
+	}
+
+	edu := &models.ProfileEducation{
+		Institution: "MIT",
+		Degree:      "BS",
+		StartDate:   "2016-09",
+		EndDate:     "2020-06",
+	}
+	if err := repo.AddEducation(profile.ID, edu); err != nil {
+		t.Fatalf("AddEducation failed: %v", err)
+	}
+
+	proj := &models.Project{Name: "CV Builder", StartDate: "2024-01"}
+	if err := repo.AddProject(profile.ID, proj); err != nil {
+		t.Fatalf("AddProject failed: %v", err)
+	}
+
+	// Simulate the frontend Save button: only scalar fields, no nested data
+	update := &models.Profile{
+		ID:    profile.ID,
+		Name:  "Jane Doe Updated",
+		Email: "jane@example.com",
+	}
+	if err := repo.UpdateProfile(update); err != nil {
+		t.Fatalf("UpdateProfile failed: %v", err)
+	}
+
+	// Verify nested data survived
+	got, err := repo.GetProfile(profile.ID)
+	if err != nil {
+		t.Fatalf("GetProfile failed: %v", err)
+	}
+	if got.Name != "Jane Doe Updated" {
+		t.Errorf("expected name 'Jane Doe Updated', got %q", got.Name)
+	}
+	if len(got.Experience) != 1 {
+		t.Errorf("expected 1 experience after UpdateProfile, got %d", len(got.Experience))
+	}
+	if len(got.Education) != 1 {
+		t.Errorf("expected 1 education after UpdateProfile, got %d", len(got.Education))
+	}
+	if len(got.Projects) != 1 {
+		t.Errorf("expected 1 project after UpdateProfile, got %d", len(got.Projects))
+	}
+}
