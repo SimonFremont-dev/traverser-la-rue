@@ -112,7 +112,7 @@ test("confirming the modal calls onCreateSkill with the selected text", () => {
   fireEvent.mouseUp(screen.getByLabelText(/paste job offer text/i));
   window.getSelection = originalGetSelection;
   fireEvent.click(screen.getByRole("button", { name: /yes, add it/i }));
-  expect(onCreateSkill).toHaveBeenCalledWith("Terraform");
+  expect(onCreateSkill).toHaveBeenCalledWith("Terraform", "");
 });
 
 test("cancelling the modal does not call onCreateSkill", () => {

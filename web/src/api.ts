@@ -157,9 +157,10 @@ export const api = {
     profileId: number,
     experienceId: number,
     skillId: number,
+    source?: string,
   ) =>
     request<void>(
-      `/profiles/${profileId}/experiences/${experienceId}/skills/${skillId}`,
+      `/profiles/${profileId}/experiences/${experienceId}/skills/${skillId}${source ? `?source=${source}` : ""}`,
       deleteInit,
     ),
 
@@ -177,9 +178,10 @@ export const api = {
     profileId: number,
     educationId: number,
     skillId: number,
+    source?: string,
   ) =>
     request<void>(
-      `/profiles/${profileId}/education/${educationId}/skills/${skillId}`,
+      `/profiles/${profileId}/education/${educationId}/skills/${skillId}${source ? `?source=${source}` : ""}`,
       deleteInit,
     ),
 
@@ -193,9 +195,14 @@ export const api = {
       jsonInit(body),
     ),
 
-  unlinkProjectSkill: (profileId: number, projectId: number, skillId: number) =>
+  unlinkProjectSkill: (
+    profileId: number,
+    projectId: number,
+    skillId: number,
+    source?: string,
+  ) =>
     request<void>(
-      `/profiles/${profileId}/projects/${projectId}/skills/${skillId}`,
+      `/profiles/${profileId}/projects/${projectId}/skills/${skillId}${source ? `?source=${source}` : ""}`,
       deleteInit,
     ),
 

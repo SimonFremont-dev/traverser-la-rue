@@ -16,7 +16,7 @@ export function JobOfferPanel({
   onLoad: (text: string) => void;
   onFetchUrl: (url: string, fillText: (text: string) => void) => void;
   onDeactivate: (keyword: string) => void;
-  onCreateSkill: (name: string) => void;
+  onCreateSkill: (name: string, offerText: string) => void;
 }) {
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
@@ -31,7 +31,7 @@ export function JobOfferPanel({
 
   const confirmAddSkill = () => {
     if (selectionPrompt) {
-      onCreateSkill(selectionPrompt);
+      onCreateSkill(selectionPrompt, text);
     }
     setSelectionPrompt(null);
   };

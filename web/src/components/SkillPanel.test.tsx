@@ -10,7 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 afterEach(cleanup);
 import { SkillPanel } from "./SkillPanel";
-import type { SelectedItem } from "../types";
+import type { Experience, SelectedItem } from "../types";
 
 const selected: SelectedItem = {
   kind: "experience",
@@ -195,7 +195,7 @@ test("remove unlinks the skill from the selected item", async () => {
     expect(
       fetchMock.mock.calls.some(
         ([url, init]) =>
-          url === "/api/profiles/1/experiences/10/skills/100" &&
+          url.startsWith("/api/profiles/1/experiences/10/skills/100") &&
           (init as RequestInit).method === "DELETE",
       ),
     ).toBe(true);
@@ -252,4 +252,44 @@ test("selecting the custom-skill option in the dropdown creates and links it", a
   expect(onChanged).toHaveBeenCalled();
   // Search input should be cleared after selecting
   expect((searchInput as HTMLInputElement).value).toBe("");
+});
+
+test("removing a custom skill passes source=custom to the unlink API", async () => {
+  const fetchMock = vi.fn().mockImplementation((url: string) => {
+    if (url === "/api/skills") {
+      return Promise.resolve({
+        ok: true, status: 200, statusText: "OK",
+        json: async () => ({ skills: [] }),
+        text: async () => "{}",
+      });
+    }
+    return Promise.resolve({
+      ok: true, status: 204, statusText: "No Content",
+      json: async () => ({}),
+      text: async () => "",
+    });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  const selected: SelectedItem = {
+    kind: "experience",
+    item: {
+      id: 10, profile_id: 1, position: "Dev", company: "Acme",
+      include_in_export: true,
+      skills: [{ id: 200, name: "Kafka", source: "custom" }],
+    } as Experience,
+  };
+  render(
+    <SkillPanel profileId={1} selected={selected} onClose={() => {}} onChanged={() => {}} />,
+  );
+  const removeBtn = await screen.findByRole("button", { name: /remove/i });
+  fireEvent.click(removeBtn);
+  await waitFor(() => {
+    const deleteCall = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === "DELETE",
+    );
+    expect(deleteCall).toBeTruthy();
+    expect(deleteCall![0]).toContain("source=custom");
+  });
+  vi.unstubAllGlobals();
 });
