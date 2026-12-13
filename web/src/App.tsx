@@ -405,12 +405,27 @@ export default function App() {
           skill_name: trimmed,
         });
       } catch {
-        // Skill not in the dictionary — create it as a custom skill, then link
-        const created = await api.createCustomSkill(profile.id, {
-          name: trimmed,
-        });
+        // Skill not in the dictionary — ensure it exists as a custom skill,
+        // then link via custom_skill_id. If it already exists as a custom
+        // skill (e.g. from the detection flow), reuse its ID.
+        let customSkillId: number;
+        try {
+          const created = await api.createCustomSkill(profile.id, {
+            name: trimmed,
+          });
+          customSkillId = created.id;
+        } catch {
+          const existing = await api.listCustomSkills(profile.id);
+          const found = existing.find(
+            (s) => s.name.toLowerCase() === trimmed.toLowerCase(),
+          );
+          if (!found) {
+            throw new Error(`Could not create or find skill "${trimmed}"`);
+          }
+          customSkillId = found.id;
+        }
         await linkSkillToTarget(profile.id, target.kind, target.item.id, {
-          custom_skill_id: created.id,
+          custom_skill_id: customSkillId,
           skill_name: trimmed,
         });
       }
