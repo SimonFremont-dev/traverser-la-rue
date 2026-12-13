@@ -10,6 +10,7 @@ import type {
   CreateItemRequest,
   CreateProjectRequest,
   EntityKind,
+  LinkSkillRequest,
   MatchResult,
   Profile,
   SelectedItem,
@@ -321,7 +322,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deactivatedKeywords]);
 
-  const onCreateSkillFromOffer = (name: string) =>
+  const onCreateSkillFromOffer = (name: string, offerText: string) =>
     void run("Adding skill to database...", async () => {
       if (!profile) {
         throw new Error("Please create a profile first");
@@ -337,19 +338,14 @@ export default function App() {
         });
         showToast(`Skill "${trimmed}" added to your database!`, "info");
       } catch {
-        // Skill may already exist in the dictionary — that's fine,
-        // we still re-extract and re-match below.
         showToast(`Skill "${trimmed}" is already in your database.`, "info");
       }
       await refresh();
       // Re-extract keywords now that the custom skill is in the DB,
       // then re-match so the new skill shows as detected/matched.
-      const textarea = document.getElementById(
-        "offer-text",
-      ) as HTMLTextAreaElement | null;
-      const offerText = textarea?.value.trim() ?? "";
-      if (offerText) {
-        const reExtracted = await api.extractKeywords(offerText, profile.id);
+      const text = offerText.trim();
+      if (text) {
+        const reExtracted = await api.extractKeywords(text, profile.id);
         if (reExtracted.length > 0) {
           setKeywords(reExtracted);
           setDeactivatedKeywords(new Set());
@@ -371,6 +367,68 @@ export default function App() {
       const content = await api.fetchUrl(url);
       fillText(content);
       showToast('URL loaded! Click "Load" to extract keywords.', "info");
+    });
+
+  const linkSkillToTarget = async (
+    profileId: number,
+    kind: EntityKind,
+    itemId: number,
+    body: LinkSkillRequest,
+  ) => {
+    switch (kind) {
+      case "experience":
+        return api.linkExperienceSkill(profileId, itemId, body);
+      case "education":
+        return api.linkEducationSkill(profileId, itemId, body);
+      case "project":
+        return api.linkProjectSkill(profileId, itemId, body);
+    }
+  };
+
+  const onDropSkill = (skillName: string, target: SelectedItem) =>
+    void run("Linking skill...", async () => {
+      if (!profile) {
+        throw new Error("Please select a profile first");
+      }
+      const trimmed = skillName.trim();
+      if (!trimmed) {
+        return;
+      }
+      try {
+        // Try linking by name first (works when the skill is in the dictionary)
+        await linkSkillToTarget(profile.id, target.kind, target.item.id, {
+          skill_name: trimmed,
+        });
+      } catch {
+        // Skill not in the dictionary — ensure it exists as a custom skill,
+        // then link via custom_skill_id. If it already exists as a custom
+        // skill (e.g. from the detection flow), reuse its ID.
+        let customSkillId: number;
+        try {
+          const created = await api.createCustomSkill(profile.id, {
+            name: trimmed,
+          });
+          customSkillId = created.id;
+        } catch {
+          const existing = await api.listCustomSkills(profile.id);
+          const found = existing.find(
+            (s) => s.name.toLowerCase() === trimmed.toLowerCase(),
+          );
+          if (!found) {
+            throw new Error(`Could not create or find skill "${trimmed}"`);
+          }
+          customSkillId = found.id;
+        }
+        await linkSkillToTarget(profile.id, target.kind, target.item.id, {
+          custom_skill_id: customSkillId,
+          skill_name: trimmed,
+        });
+      }
+      await refresh();
+      showToast(
+        `Skill "${trimmed}" linked to ${target.kind} #${target.item.id}!`,
+        "info",
+      );
     });
 
   const createProfile = () =>
@@ -427,6 +485,7 @@ export default function App() {
               onToggleInclude={onToggleInclude}
               onSave={onSave}
               onExport={onExport}
+              onDropSkill={onDropSkill}
             />
           ) : (
             <section className="panel main-panel">

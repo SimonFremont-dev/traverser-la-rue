@@ -112,7 +112,7 @@ test("confirming the modal calls onCreateSkill with the selected text", () => {
   fireEvent.mouseUp(screen.getByLabelText(/paste job offer text/i));
   window.getSelection = originalGetSelection;
   fireEvent.click(screen.getByRole("button", { name: /yes, add it/i }));
-  expect(onCreateSkill).toHaveBeenCalledWith("Terraform");
+  expect(onCreateSkill).toHaveBeenCalledWith("Terraform", "");
 });
 
 test("cancelling the modal does not call onCreateSkill", () => {
@@ -126,4 +126,31 @@ test("cancelling the modal does not call onCreateSkill", () => {
   fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
   expect(onCreateSkill).not.toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("skill tags are draggable when not deactivated", () => {
+  renderPanel({ keywords: ["Go", "Docker"] });
+  const goTag = screen.getByText("Go");
+  expect(goTag).toHaveProperty("draggable", true);
+});
+
+test("deactivated skill tags are not draggable", () => {
+  const deactivated: ReadonlySet<string> = new Set(["go"]);
+  renderPanel({ keywords: ["Go", "Docker"], deactivated });
+  const goTag = screen.getByText("Go");
+  expect(goTag).toHaveProperty("draggable", false);
+  const dockerTag = screen.getByText("Docker");
+  expect(dockerTag).toHaveProperty("draggable", true);
+});
+
+test("drag start sets the skill name in dataTransfer", () => {
+  renderPanel({ keywords: ["Go"] });
+  const goTag = screen.getByText("Go");
+  const dataTransfer = {
+    setData: vi.fn(),
+    effectAllowed: "",
+  };
+  fireEvent.dragStart(goTag, { dataTransfer });
+  expect(dataTransfer.setData).toHaveBeenCalledWith("text/plain", "Go");
+  expect(dataTransfer.effectAllowed).toBe("copy");
 });

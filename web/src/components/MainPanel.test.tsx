@@ -252,3 +252,43 @@ test("save and export buttons call their handlers", () => {
   fireEvent.click(screen.getByRole("button", { name: /export/i }));
   expect(props.onExport).toHaveBeenCalledTimes(1);
 });
+
+test("dropping a skill on an item card calls onDropSkill with skill name and target", () => {
+  const onDropSkill = vi.fn();
+  renderPanel({ onDropSkill });
+  const card = screen.getByText("Backend Dev").closest(".item-card");
+  expect(card).toBeTruthy();
+  const dataTransfer = {
+    getData: vi.fn().mockReturnValue("Kubernetes"),
+    dropEffect: "",
+  };
+  fireEvent.drop(card as HTMLElement, { dataTransfer });
+  expect(onDropSkill).toHaveBeenCalledWith("Kubernetes", {
+    kind: "experience",
+    item: profile.experience[0],
+  } satisfies SelectedItem);
+});
+
+test("item card shows drag-over class while dragging over it", () => {
+  const onDropSkill = vi.fn();
+  renderPanel({ onDropSkill });
+  const card = screen.getByText("Backend Dev").closest(".item-card");
+  expect(card).toBeTruthy();
+  const dataTransfer = { dropEffect: "" };
+  fireEvent.dragOver(card as HTMLElement, { dataTransfer });
+  expect((card as HTMLElement).className).toContain("drag-over");
+  fireEvent.dragLeave(card as HTMLElement);
+  expect((card as HTMLElement).className).not.toContain("drag-over");
+});
+
+test("dropping without onDropSkill does not throw", () => {
+  renderPanel();
+  const card = screen.getByText("Backend Dev").closest(".item-card");
+  const dataTransfer = {
+    getData: vi.fn().mockReturnValue("Kubernetes"),
+    dropEffect: "",
+  };
+  expect(() => {
+    fireEvent.drop(card as HTMLElement, { dataTransfer });
+  }).not.toThrow();
+});

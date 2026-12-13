@@ -769,3 +769,23 @@ button.tag {
   color: var(--color-primary, #2563eb);
   font-style: italic;
 }
+
+/* ---- drag and drop ---- */
+
+button.tag[draggable="true"] {
+  cursor: grab;
+}
+
+button.tag[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+button.tag[draggable="false"] {
+  cursor: pointer;
+}
+
+.item-card.drag-over {
+  border-color: var(--color-success);
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.2);
+  background: #f0fdf4;
+}

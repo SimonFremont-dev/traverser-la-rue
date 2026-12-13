@@ -5,6 +5,7 @@ import type {
   EntityKind,
   LinkSkillRequest,
   SelectedItem,
+  SkillRef,
 } from "../types";
 
 function linkSkill(
@@ -28,14 +29,15 @@ function unlinkSkill(
   kind: EntityKind,
   itemId: number,
   skillId: number,
+  source?: string,
 ): Promise<void> {
   switch (kind) {
     case "experience":
-      return api.unlinkExperienceSkill(profileId, itemId, skillId);
+      return api.unlinkExperienceSkill(profileId, itemId, skillId, source);
     case "education":
-      return api.unlinkEducationSkill(profileId, itemId, skillId);
+      return api.unlinkEducationSkill(profileId, itemId, skillId, source);
     case "project":
-      return api.unlinkProjectSkill(profileId, itemId, skillId);
+      return api.unlinkProjectSkill(profileId, itemId, skillId, source);
   }
 }
 
@@ -116,8 +118,8 @@ export function SkillPanel({
   const addSkill = (skill: DbSkill) =>
     run(() => linkSkill(profileId, kind, item.id, { skill_name: skill.name }));
 
-  const removeSkill = (skillId: number) =>
-    run(() => unlinkSkill(profileId, kind, item.id, skillId));
+  const removeSkill = (skill: SkillRef) =>
+    run(() => unlinkSkill(profileId, kind, item.id, skill.id, skill.source));
 
   const createCustomSkill = (name: string) =>
     run(async () => {
@@ -232,7 +234,7 @@ export function SkillPanel({
                 )}
               </span>
               <button
-                onClick={() => void removeSkill(skill.id)}
+                onClick={() => void removeSkill(skill)}
                 className="btn btn-danger btn-sm"
                 disabled={busy}
               >
