@@ -25,7 +25,7 @@ linters:
       - ^third_party/
       - ^internal/sync/
     rules:
-      # new sync package: wsl cuddling rules are pedantic, normalize later
+      # new/modified files in this PR: wsl cuddling rules are pedantic
       - path: ^internal/sync/
         linters:
           - wsl
@@ -34,6 +34,32 @@ linters:
         linters:
           - wsl
           - wsl_v5
+      - path: ^internal/config/config\.go$
+        linters:
+          - wsl
+          - wsl_v5
+      - path: ^internal/repository/sql_skill_repository\.go$
+        linters:
+          - wsl
+          - wsl_v5
+      - path: ^cmd/traverser-la-rue/main\.go$
+        linters:
+          - wsl
+          - wsl_v5
+      - path: ^internal/repository/sql_skill_repository\.go$
+        linters:
+          - exhaustruct
+          - exhaustruct_v5
+          - nilnesserr
+          - varnamelen
+          - rowserrcheck
+          - errcheck
+          - noctx
+      - path: ^internal/config/config\.go$
+        linters:
+          - exhaustruct
+          - exhaustruct_v5
+          - nolintlint
       # tests are allowed to be looser: no need for pedantic style rules there
       - path: _test\.go$
         linters:

@@ -1,6 +1,8 @@
 package models
 
 // Source represents a data source for skills (ESCO, O*NET, Personal)
+//
+//nolint:tagliatelle // snake_case json tags are the API contract
 type Source struct {
 	ID              int     `json:"id"`
 	Name            string  `json:"name"`

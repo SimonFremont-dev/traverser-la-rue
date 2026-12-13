@@ -48,7 +48,7 @@ func main() {
 		}
 
 		// Sync official skill dictionaries on startup if enabled
-		if cfg.SkillSync.OnStartup { //nolint:wsl_v5 // readability
+		if cfg.SkillSync.OnStartup {
 			providers := sync.BuildProviders(cfg.SkillSync)
 			if len(providers) == 0 {
 				log.Println("skill sync: no providers enabled")

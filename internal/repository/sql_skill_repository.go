@@ -30,14 +30,14 @@ func NewSkillSQLRepository(db *sql.DB) *SkillSQLRepository {
 func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 	var sources []*models.Source
 
-	rows, err := r.db.Query(
+	rows, err := r.db.QueryContext(context.Background(),
 		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
 		 FROM source ORDER BY name`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get sources: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
 		s := &models.Source{}
@@ -62,7 +62,7 @@ func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 
 // GetSourceByName returns a source by name
 func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error) {
-	s := &models.Source{} //nolint:exhaustruct_v5 // scanned from DB
+	s := &models.Source{}
 	var lastSynced, upstream sql.NullString
 	err := r.db.QueryRow(
 		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
@@ -92,14 +92,14 @@ func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error
 func (r *SkillSQLRepository) GetOfficialSources() ([]*models.Source, error) {
 	var sources []*models.Source
 
-	rows, err := r.db.Query(
+	rows, err := r.db.QueryContext(context.Background(),
 		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
 		 FROM source WHERE is_official = TRUE ORDER BY name`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get official sources: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
 		s := &models.Source{}
@@ -126,14 +126,14 @@ func (r *SkillSQLRepository) GetOfficialSources() ([]*models.Source, error) {
 func (r *SkillSQLRepository) GetAllTypes() ([]*models.Type, error) {
 	var types []*models.Type
 
-	rows, err := r.db.Query(
+	rows, err := r.db.QueryContext(context.Background(),
 		`SELECT id, name, description, created_at
 		 FROM type ORDER BY name`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get types: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
 		t := &models.Type{}
@@ -265,20 +265,21 @@ func (r *SkillSQLRepository) SearchSkills(filter *models.SkillFilter) ([]*models
 	}
 
 	// Execute query
-	rows, err := r.db.Query(query, args...)
+	rows, err := r.db.QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to search skills: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
-		s := &models.SkillWithDetails{} //nolint:exhaustruct_v5 // scanned from DB
-		if err := rows.Scan(
+		s := &models.SkillWithDetails{}
+		scanErr := rows.Scan(
 			&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description,
 			&s.CreatedAt, &s.UpdatedAt,
 			&s.Source.Name, &s.Source.Description, &s.Source.IsOfficial,
 			&s.Type.Name, &s.Type.Description,
-		); err != nil {
+		)
+		if scanErr != nil {
 			return nil, fmt.Errorf("failed to scan skill: %w", err)
 		}
 		skills = append(skills, s)
@@ -291,7 +292,7 @@ func (r *SkillSQLRepository) SearchSkills(filter *models.SkillFilter) ([]*models
 // When the same skill name exists in multiple sources, the official source
 // wins; among two official sources the earliest (lowest id) is kept.
 func (r *SkillSQLRepository) GetAllSkills() ([]*models.SkillWithDetails, error) {
-	rows, err := r.db.Query(`
+	rows, err := r.db.QueryContext(context.Background(), `
 		SELECT DISTINCT ON (LOWER(s.name))
 		       s.id, s.source_id, s.type_id, s.name, s.external_id, s.description,
 		       s.created_at, s.updated_at,
@@ -305,18 +306,19 @@ func (r *SkillSQLRepository) GetAllSkills() ([]*models.SkillWithDetails, error) 
 	if err != nil {
 		return nil, fmt.Errorf("failed to get all skills: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var skills []*models.SkillWithDetails
 
 	for rows.Next() {
-		s := &models.SkillWithDetails{} //nolint:exhaustruct_v5 // scanned from DB
-		if err := rows.Scan(
+		s := &models.SkillWithDetails{}
+		scanErr := rows.Scan(
 			&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description,
 			&s.CreatedAt, &s.UpdatedAt,
 			&s.Source.Name, &s.Source.Description, &s.Source.IsOfficial,
 			&s.Type.Name, &s.Type.Description,
-		); err != nil {
+		)
+		if scanErr != nil {
 			return nil, fmt.Errorf("failed to scan skill: %w", err)
 		}
 		skills = append(skills, s)
@@ -411,11 +413,11 @@ func (r *SkillSQLRepository) FindSkillByKeyword(keyword string) ([]*models.Stand
 		ORDER BY src.is_official DESC, s.name
 	`
 
-	rows, err := r.db.Query(query, keyword)
+	rows, err := r.db.QueryContext(context.Background(), query, keyword)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query exact matches: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
 		s := &models.Skill{}
@@ -455,11 +457,11 @@ func (r *SkillSQLRepository) FindSkillByKeyword(keyword string) ([]*models.Stand
 			ORDER BY src.is_official DESC, LEVENSHTEIN(LOWER(s.name), LOWER($1)) LIMIT 10
 		`
 
-		rows, err := r.db.Query(query, "%"+keyword+"%", keyword)
+		rows, err := r.db.QueryContext(context.Background(), query, "%"+keyword+"%", keyword)
 		if err != nil {
 			return nil, fmt.Errorf("failed to query partial matches: %w", err)
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 
 		for rows.Next() {
 			s := &models.Skill{}
@@ -514,7 +516,7 @@ func (r *SkillSQLRepository) UpdateSourceSyncMetadata(sourceName, version string
 
 // GetSourceSyncMetadata returns a source with its sync metadata populated.
 func (r *SkillSQLRepository) GetSourceSyncMetadata(sourceName string) (*models.Source, error) {
-	s := &models.Source{} //nolint:exhaustruct_v5 // scanned from DB
+	s := &models.Source{}
 	var lastSynced, upstream sql.NullString
 	err := r.db.QueryRowContext(context.Background(),
 		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version

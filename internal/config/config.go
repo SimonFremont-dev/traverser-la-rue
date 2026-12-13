@@ -7,12 +7,14 @@ import (
 )
 
 // Config holds application configuration
+//
+//nolint:tagliatelle // snake_case json tags are the API contract
 type Config struct {
 	Port              string          `json:"port"`
 	SQLitePath        string          `json:"sqlite_path"`
 	SQLDSN            string          `json:"sql_dsn,omitempty"`
 	KeywordCategories []string        `json:"keyword_categories"`
-	SkillSync         SkillSyncConfig `json:"skill_sync"` //nolint:tagliatelle // snake_case env contract
+	SkillSync         SkillSyncConfig `json:"skill_sync"`
 }
 
 // envTrue is the string value for boolean true in env vars.
@@ -20,16 +22,18 @@ const envTrue = "true"
 
 // SkillSyncConfig configures the official skill dictionary sync
 // (ESCO, ROME 4.0, O*NET) into the PostgreSQL skills dictionary.
+//
+//nolint:tagliatelle // snake_case json tags are the env contract
 type SkillSyncConfig struct {
-	OnStartup   bool     `json:"on_startup"`             //nolint:tagliatelle // snake_case is the env contract
-	ESCOEnabled bool     `json:"esco_enabled"`           //nolint:tagliatelle // snake_case is the env contract
-	ESCOLangs   []string `json:"esco_langs"`             //nolint:tagliatelle // snake_case is the env contract
-	ROMEEnabled bool     `json:"rome_enabled"`           //nolint:tagliatelle // snake_case is the env contract
-	ROMEToken   string   `json:"rome_token,omitempty"`   //nolint:tagliatelle // snake_case is the env contract
-	ONETEnabled bool     `json:"onet_enabled"`           //nolint:tagliatelle // snake_case is the env contract
-	ONETEmail   string   `json:"onet_email,omitempty"`   //nolint:tagliatelle // snake_case is the env contract
-	ONETAPIKey  string   `json:"onet_api_key,omitempty"` //nolint:tagliatelle // snake_case is the env contract
-} //nolint:tagliatelle // snake_case is the env contract
+	OnStartup   bool     `json:"on_startup"`
+	ESCOEnabled bool     `json:"esco_enabled"`
+	ESCOLangs   []string `json:"esco_langs"`
+	ROMEEnabled bool     `json:"rome_enabled"`
+	ROMEToken   string   `json:"rome_token,omitempty"`
+	ONETEnabled bool     `json:"onet_enabled"`
+	ONETEmail   string   `json:"onet_email,omitempty"`
+	ONETAPIKey  string   `json:"onet_api_key,omitempty"`
+}
 
 // DefaultConfig returns default configuration
 func DefaultConfig() *Config {
@@ -49,7 +53,7 @@ func DefaultConfig() *Config {
 			"methodologies",
 			"testing",
 		},
-		SkillSync: SkillSyncConfig{ //nolint:exhaustruct_v5 // defaults only set relevant fields
+		SkillSync: SkillSyncConfig{ //nolint:exhaustruct,exhaustruct_v5 // defaults only set relevant fields
 			OnStartup:   false,
 			ESCOEnabled: true,
 			ESCOLangs:   []string{"en", "fr"},
