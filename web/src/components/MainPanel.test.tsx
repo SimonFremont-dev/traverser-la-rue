@@ -292,3 +292,80 @@ test("dropping without onDropSkill does not throw", () => {
     fireEvent.drop(card as HTMLElement, { dataTransfer });
   }).not.toThrow();
 });
+
+// --- Unified Add section tests ---
+
+test("unified add section shows type selector and defaults to experience form", () => {
+  renderPanel();
+  expect(screen.getByLabelText(/^type:/i)).toBeTruthy();
+  expect(screen.getAllByText(/add experience/i).length).toBeGreaterThan(0);
+  expect(screen.queryAllByText(/add education/i)).toHaveLength(0);
+  expect(screen.queryAllByText(/add project/i)).toHaveLength(0);
+});
+
+test("switching add type to education shows education form only", () => {
+  renderPanel();
+  fireEvent.change(screen.getByLabelText(/^type:/i), {
+    target: { value: "education" },
+  });
+  expect(screen.getAllByText(/add education/i).length).toBeGreaterThan(0);
+  expect(screen.queryAllByText(/add experience/i)).toHaveLength(0);
+  expect(screen.queryAllByText(/add project/i)).toHaveLength(0);
+});
+
+test("switching add type to project shows project form only", () => {
+  renderPanel();
+  fireEvent.change(screen.getByLabelText(/^type:/i), {
+    target: { value: "project" },
+  });
+  expect(screen.getAllByText(/add project/i).length).toBeGreaterThan(0);
+  expect(screen.queryAllByText(/add experience/i)).toHaveLength(0);
+  expect(screen.queryAllByText(/add education/i)).toHaveLength(0);
+});
+
+test("submitting education form via unified add calls onAddItem with education kind", () => {
+  const props = renderPanel();
+  fireEvent.change(screen.getByLabelText(/^type:/i), {
+    target: { value: "education" },
+  });
+  fireEvent.change(screen.getByLabelText(/institution/i), {
+    target: { value: "Stanford" },
+  });
+  fireEvent.change(screen.getByLabelText(/degree/i), {
+    target: { value: "PhD" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /add education/i }));
+  expect(props.onAddItem).toHaveBeenCalledWith(
+    "education",
+    expect.objectContaining({ institution: "Stanford", degree: "PhD" }),
+  );
+});
+
+// --- Score badge tests ---
+
+test("experience card shows score badge when experienceScores provided", () => {
+  const scores = new Map<number, number>([[10, 80]]);
+  renderPanel({ experienceScores: scores, matchResult: { matched: ["Go"], unmatched: [] } });
+  expect(screen.getByText(/80% match/i)).toBeTruthy();
+  const badge = screen.getByText(/80% match/i);
+  expect(badge.className).toContain("high");
+});
+
+test("score badge not shown on education or project cards", () => {
+  const scores = new Map<number, number>([[10, 80]]);
+  renderPanel({ experienceScores: scores, matchResult: { matched: ["Go"], unmatched: [] } });
+  const badges = screen.getAllByText(/% match/i);
+  expect(badges).toHaveLength(1);
+});
+
+test("score badge not shown when no experienceScores", () => {
+  renderPanel({ matchResult: { matched: ["Go"], unmatched: [] } });
+  expect(screen.queryByText(/% match/i)).toBeNull();
+});
+
+test("score badge uses medium class for 50-75%", () => {
+  const scores = new Map<number, number>([[10, 60]]);
+  renderPanel({ experienceScores: scores, matchResult: { matched: ["Go"], unmatched: [] } });
+  const badge = screen.getByText(/60% match/i);
+  expect(badge.className).toContain("medium");
+});
