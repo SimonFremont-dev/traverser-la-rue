@@ -12,7 +12,7 @@ func TestLoadFromEnv_SkillSyncDefaults(t *testing.T) {
 		"SKILL_SYNC_ROME_ENABLED", "ROME_API_TOKEN",
 		"SKILL_SYNC_ONET_ENABLED", "ONET_API_EMAIL", "ONET_API_KEY",
 	} {
-		os.Unsetenv(key)
+		_ = os.Unsetenv(key)
 	}
 
 	cfg := LoadFromEnv()
@@ -34,21 +34,21 @@ func TestLoadFromEnv_SkillSyncDefaults(t *testing.T) {
 }
 
 func TestLoadFromEnv_SkillSyncFromEnv(t *testing.T) {
-	os.Setenv("SKILL_SYNC_ON_STARTUP", "true")
-	os.Setenv("SKILL_SYNC_ESCO_ENABLED", "false")
-	os.Setenv("SKILL_SYNC_ESCO_LANG", "en,de,es")
-	os.Setenv("SKILL_SYNC_ROME_ENABLED", "true")
-	os.Setenv("ROME_API_TOKEN", "secret-token")
-	os.Setenv("SKILL_SYNC_ONET_ENABLED", "true")
-	os.Setenv("ONET_API_EMAIL", "me@example.com")
-	os.Setenv("ONET_API_KEY", "abc123")
+	t.Setenv("SKILL_SYNC_ON_STARTUP", "true")
+	t.Setenv("SKILL_SYNC_ESCO_ENABLED", "false")
+	t.Setenv("SKILL_SYNC_ESCO_LANG", "en,de,es")
+	t.Setenv("SKILL_SYNC_ROME_ENABLED", "true")
+	t.Setenv("ROME_API_TOKEN", "secret-token")
+	t.Setenv("SKILL_SYNC_ONET_ENABLED", "true")
+	t.Setenv("ONET_API_EMAIL", "me@example.com")
+	t.Setenv("ONET_API_KEY", "abc123")
 	defer func() {
 		for _, key := range []string{
 			"SKILL_SYNC_ON_STARTUP", "SKILL_SYNC_ESCO_ENABLED", "SKILL_SYNC_ESCO_LANG",
 			"SKILL_SYNC_ROME_ENABLED", "ROME_API_TOKEN",
 			"SKILL_SYNC_ONET_ENABLED", "ONET_API_EMAIL", "ONET_API_KEY",
 		} {
-			os.Unsetenv(key)
+			_ = os.Unsetenv(key)
 		}
 	}()
 
