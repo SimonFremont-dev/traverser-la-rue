@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"strings"
@@ -23,7 +24,7 @@ func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 	var sources []*models.Source
 
 	rows, err := r.db.Query(
-		`SELECT id, name, description, is_official, created_at, updated_at
+		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
 		 FROM source ORDER BY name`,
 	)
 	if err != nil {
@@ -35,6 +36,7 @@ func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 		s := &models.Source{}
 		if err := rows.Scan(
 			&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
+			&s.LastSyncedAt, &s.UpstreamVersion,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan source: %w", err)
 		}
@@ -48,11 +50,12 @@ func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error) {
 	s := &models.Source{}
 	err := r.db.QueryRow(
-		`SELECT id, name, description, is_official, created_at, updated_at
+		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
 		 FROM source WHERE LOWER(name) = LOWER($1)`,
 		name,
 	).Scan(
 		&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
+		&s.LastSyncedAt, &s.UpstreamVersion,
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -68,7 +71,7 @@ func (r *SkillSQLRepository) GetOfficialSources() ([]*models.Source, error) {
 	var sources []*models.Source
 
 	rows, err := r.db.Query(
-		`SELECT id, name, description, is_official, created_at, updated_at
+		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
 		 FROM source WHERE is_official = TRUE ORDER BY name`,
 	)
 	if err != nil {
@@ -80,6 +83,7 @@ func (r *SkillSQLRepository) GetOfficialSources() ([]*models.Source, error) {
 		s := &models.Source{}
 		if err := rows.Scan(
 			&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
+			&s.LastSyncedAt, &s.UpstreamVersion,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan source: %w", err)
 		}
@@ -254,9 +258,42 @@ func (r *SkillSQLRepository) SearchSkills(filter *models.SkillFilter) ([]*models
 	return skills, nil
 }
 
-// GetAllSkills returns all skills
+// GetAllSkills returns all skills, deduplicated by name (case-insensitive).
+// When the same skill name exists in multiple sources, the official source
+// wins; among two official sources the earliest (lowest id) is kept.
 func (r *SkillSQLRepository) GetAllSkills() ([]*models.SkillWithDetails, error) {
-	return r.SearchSkills(&models.SkillFilter{})
+	rows, err := r.db.Query(`
+		SELECT DISTINCT ON (LOWER(s.name))
+		       s.id, s.source_id, s.type_id, s.name, s.external_id, s.description,
+		       s.created_at, s.updated_at,
+		       src.name, src.description, src.is_official,
+		       t.name, t.description
+		FROM skill s
+		JOIN source src ON s.source_id = src.id
+		JOIN type t ON s.type_id = t.id
+		ORDER BY LOWER(s.name), src.is_official DESC, s.id`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get all skills: %w", err)
+	}
+	defer rows.Close()
+
+	var skills []*models.SkillWithDetails
+
+	for rows.Next() {
+		s := &models.SkillWithDetails{}
+		if err := rows.Scan(
+			&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description,
+			&s.CreatedAt, &s.UpdatedAt,
+			&s.Source.Name, &s.Source.Description, &s.Source.IsOfficial,
+			&s.Type.Name, &s.Type.Description,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan skill: %w", err)
+		}
+		skills = append(skills, s)
+	}
+
+	return skills, nil
 }
 
 // GetOfficialSkills returns all skills from official sources
@@ -429,6 +466,74 @@ func (r *SkillSQLRepository) FindSkillByKeyword(keyword string) ([]*models.Stand
 	}
 
 	return results, nil
+}
+
+// UpdateSourceSyncMetadata records that a source was synced, setting
+// last_synced_at to now and storing the upstream version string.
+func (r *SkillSQLRepository) UpdateSourceSyncMetadata(sourceName, version string) error {
+	_, err := r.db.ExecContext(context.Background(),
+		`UPDATE source SET last_synced_at = CURRENT_TIMESTAMP, upstream_version = $1, updated_at = CURRENT_TIMESTAMP
+		 WHERE LOWER(name) = LOWER($2)`,
+		version, sourceName,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update source sync metadata: %w", err)
+	}
+
+	return nil
+}
+
+// GetSourceSyncMetadata returns a source with its sync metadata populated.
+func (r *SkillSQLRepository) GetSourceSyncMetadata(sourceName string) (*models.Source, error) {
+	s := &models.Source{}
+	err := r.db.QueryRowContext(context.Background(),
+		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
+		 FROM source WHERE LOWER(name) = LOWER($1)`,
+		sourceName,
+	).Scan(
+		&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
+		&s.LastSyncedAt, &s.UpstreamVersion,
+	)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("source not found: %s", sourceName)
+		}
+
+		return nil, fmt.Errorf("failed to get source sync metadata: %w", err)
+	}
+
+	return s, nil
+}
+
+// ResolveTypeID returns the type ID for a given type name.
+func (r *SkillSQLRepository) ResolveTypeID(typeName string) (int, error) {
+	var id int
+	err := r.db.QueryRowContext(context.Background(),
+		`SELECT id FROM type WHERE LOWER(name) = LOWER($1)`, typeName,
+	).Scan(&id)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return 0, fmt.Errorf("type not found: %s", typeName)
+		}
+
+		return 0, fmt.Errorf("failed to resolve type ID: %w", err)
+	}
+
+	return id, nil
+}
+
+// CountSkillsBySource returns the number of skills for a given source name.
+func (r *SkillSQLRepository) CountSkillsBySource(sourceName string) (int, error) {
+	var count int
+	err := r.db.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM skill s JOIN source src ON s.source_id = src.id WHERE LOWER(src.name) = LOWER($1)`,
+		sourceName,
+	).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("failed to count skills by source: %w", err)
+	}
+
+	return count, nil
 }
 
 // intSliceToString converts a slice of ints to a PostgreSQL array string

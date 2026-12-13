@@ -10,11 +10,11 @@ const profile: Profile = {
   name: "Jane",
   family_name: "Doe",
   email: "jane@example.com",
-  experiences: [
+  experience: [
     {
       id: 10,
       profile_id: 1,
-      title: "Backend Dev",
+      position: "Backend Dev",
       company: "Acme",
       start_date: "2020-01",
       end_date: "2023-01",
@@ -32,7 +32,7 @@ const profile: Profile = {
       profile_id: 1,
       institution: "MIT",
       degree: "MSc",
-      field: "CS",
+      field_of_study: "CS",
       include_in_export: false,
       skills: [],
     },
@@ -89,7 +89,7 @@ test("clicking an item selects it with its kind", () => {
   fireEvent.click(screen.getByText("Backend Dev"));
   expect(props.onSelectItem).toHaveBeenCalledWith({
     kind: "experience",
-    item: profile.experiences[0],
+    item: profile.experience[0],
   } satisfies SelectedItem);
   fireEvent.click(screen.getByText("cv-builder"));
   expect(props.onSelectItem).toHaveBeenCalledWith({
@@ -104,7 +104,7 @@ test("delete buttons call onDeleteItem with the right kind and item", () => {
   fireEvent.click(deleteButtons[0]);
   expect(props.onDeleteItem).toHaveBeenCalledWith({
     kind: "experience",
-    item: profile.experiences[0],
+    item: profile.experience[0],
   } satisfies SelectedItem);
 });
 
@@ -189,7 +189,7 @@ test("add experience form calls onAddItem with kind experience", () => {
   fireEvent.click(screen.getByRole("button", { name: /add experience/i }));
   expect(props.onAddItem).toHaveBeenCalledWith(
     "experience",
-    expect.objectContaining({ title: "Intern", company: "Globex" }),
+    expect.objectContaining({ position: "Intern", company: "Globex" }),
   );
 });
 

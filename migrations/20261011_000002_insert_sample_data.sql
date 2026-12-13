@@ -7,7 +7,8 @@
 -- Official sources (used for matching)
 INSERT INTO source (name, description, is_official) VALUES
     ('ESCO', 'European Skills/Competences, Qualifications and Occupations taxonomy', TRUE),
-    ('O*NET', 'US Occupational Information Network taxonomy', TRUE)
+    ('O*NET', 'US Occupational Information Network taxonomy', TRUE),
+    ('ROME', 'French ROME 4.0 repertoire (France Travail) - metiers et competences', TRUE)
 ON CONFLICT (name) DO NOTHING;
 
 -- Personal/unofficial sources
@@ -119,12 +120,3 @@ VALUES
     ((SELECT id FROM source WHERE name = 'O*NET'), (SELECT id FROM type WHERE name = 'Tool'), 'Kubernetes', '2.S.2.2', 'Orchestration with Kubernetes'),
     ((SELECT id FROM source WHERE name = 'O*NET'), (SELECT id FROM type WHERE name = 'Database'), 'SQL', '2.S.3.1', 'Database querying with SQL')
 ON CONFLICT (source_id, LOWER(name)) DO NOTHING;
-
--- ============================================
--- RECORD MIGRATION
--- ============================================
-
--- Record that this migration was executed
-INSERT INTO atlas_schema_revisions (version, description)
-VALUES ('20261011_000002_insert_sample_data', 'Insert sample sources, types, and skills')
-ON CONFLICT (version) DO NOTHING;

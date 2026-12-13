@@ -10,9 +10,10 @@ FMT_CMD = golangci-lint fmt ./... && ./web/node_modules/.bin/prettier --write .
 FMT_CHECK_CMD = golangci-lint fmt --diff ./... && ./web/node_modules/.bin/prettier --check .
 SECURITY_CMD = go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./... && (cd web && npm audit --audit-level=high)
 BUILD_CMD = go build -o bin/traverser-la-rue ./cmd/traverser-la-rue && $(MAKE) web-build
+SKILL_SYNC_CMD = go run ./cmd/skill-sync
 CLEAN_CMD = rm -rf bin coverage.out
 
-.PHONY: release lint-report web-build
+.PHONY: release lint-report web-build skill-sync
 release:
 	goreleaser release --snapshot --clean
 
@@ -21,3 +22,6 @@ lint-report:
 
 web-build:
 	cd web && npm install && npm run build
+
+skill-sync:
+	$(SKILL_SYNC_CMD)

@@ -7,11 +7,11 @@ const profile = {
   family_name: "Doe",
   email: "jane@example.com",
   phone: "+33 6 12 34 56 78",
-  experiences: [
+  experience: [
     {
       id: 10,
       profile_id: 1,
-      title: "Backend Dev",
+      position: "Backend Dev",
       company: "Acme",
       start_date: "2020-01",
       end_date: "",
