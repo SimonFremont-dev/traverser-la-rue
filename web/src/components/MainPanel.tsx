@@ -129,10 +129,24 @@ function ItemCard({
             company: draftSubtitle,
             start_date: draftStartDate || undefined,
             end_date: draftEndDate || undefined,
+            description: (item as Experience).description,
+            current: (item as Experience).current ?? false,
           }
         : kind === "education"
-          ? { institution: draftTitle, degree: draftSubtitle }
-          : { name: draftTitle, url: draftSubtitle };
+          ? {
+              institution: draftTitle,
+              degree: draftSubtitle,
+              field_of_study: (item as Education).field_of_study,
+              start_date: (item as Education).start_date,
+              end_date: (item as Education).end_date,
+            }
+          : {
+              name: draftTitle,
+              url: draftSubtitle,
+              description: (item as Project).description,
+              start_date: (item as Project).start_date,
+              end_date: (item as Project).end_date,
+            };
     onUpdateItem(sel, body);
     setEditing(false);
   };

@@ -115,6 +115,8 @@ type ProfileExperience struct {
 	Current     bool       `json:"current"`
 	Description string     `json:"description,omitempty"`
 	Skills      []SkillRef `json:"skills,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	IncludeInExport bool `json:"include_in_export"`
 }
 
 // ProfileEducation represents education history.
@@ -130,6 +132,8 @@ type ProfileEducation struct {
 	EndDate string     `json:"end_date,omitempty"`
 	GPA     float64    `json:"gpa,omitempty"`
 	Skills  []SkillRef `json:"skills,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	IncludeInExport bool `json:"include_in_export"`
 }
 
 // Project represents a personal or professional project.
@@ -142,6 +146,8 @@ type Project struct {
 	//nolint:tagliatelle // snake_case is the API contract
 	EndDate string     `json:"end_date,omitempty"`
 	Skills  []SkillRef `json:"skills,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	IncludeInExport bool `json:"include_in_export"`
 }
 
 // JobOffer represents a job offer to match against.

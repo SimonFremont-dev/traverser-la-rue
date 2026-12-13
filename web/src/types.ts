@@ -18,6 +18,7 @@ export interface Experience {
   location?: string;
   start_date?: string;
   end_date?: string;
+  current?: boolean;
   description?: string;
   include_in_export: boolean;
   skills: SkillRef[];
@@ -106,6 +107,7 @@ export interface CreateExperienceRequest {
   location?: string;
   start_date?: string;
   end_date?: string;
+  current?: boolean;
   description?: string;
 }
 

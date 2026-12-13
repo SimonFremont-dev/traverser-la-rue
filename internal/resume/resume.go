@@ -54,6 +54,9 @@ var tagRe = regexp.MustCompile(`\{\{[a-z_]+\}\}`)
 // runRe matches a single <w:r> run (runs never nest).
 var runRe = regexp.MustCompile(`(?s)<w:r\b[^>]*>.*?</w:r>`)
 
+// paraRe matches a single <w:p> paragraph (paragraphs never nest).
+var paraRe = regexp.MustCompile(`(?s)<w:p\b[^>]*>.*?</w:p>`)
+
 // textRe matches the text content of a run.
 var textRe = regexp.MustCompile(`(?s)<w:t[^>]*>([^<]*)</w:t>`)
 
@@ -161,14 +164,40 @@ func replaceScalarTags(body string, data Data) string {
 	return body
 }
 
-// replaceStructuralTags replaces the run-level placeholders with generated XML.
+// replaceStructuralTags replaces the placeholder tags with generated XML.
+// Skills are inline (runs inside the existing paragraph); experience,
+// education and projects are block-level (full paragraphs), so they replace
+// the entire enclosing <w:p> to avoid invalid <w:p> inside <w:p> nesting.
 func replaceStructuralTags(body string, data Data) string {
 	body = replaceRun(body, "{{skills}}", skillsRuns(data.Skills))
-	body = replaceRun(body, "{{experience}}", sectionsXML(data.Experience))
-	body = replaceRun(body, "{{education}}", sectionsXML(data.Education))
-	body = replaceRun(body, "{{projects}}", sectionsXML(data.Projects))
+	body = replaceParagraph(body, "{{experience}}", sectionsXML(data.Experience))
+	body = replaceParagraph(body, "{{education}}", sectionsXML(data.Education))
+	body = replaceParagraph(body, "{{projects}}", sectionsXML(data.Projects))
 
 	return body
+}
+
+// replaceParagraph finds the first <w:p> paragraph containing tag and replaces
+// the entire paragraph with replacement XML. If no paragraph contains the
+// tag, the document is returned unchanged.
+func replaceParagraph(doc, tag, replacement string) string {
+	loc := paraRe.FindStringIndex(doc)
+
+	for loc != nil {
+		para := doc[loc[0]:loc[1]]
+		if strings.Contains(para, tag) {
+			return doc[:loc[0]] + replacement + doc[loc[1]:]
+		}
+
+		next := paraRe.FindStringIndex(doc[loc[1]:])
+		if next == nil {
+			return doc
+		}
+
+		loc = []int{loc[1] + next[0], loc[1] + next[1]}
+	}
+
+	return doc
 }
 
 // replaceRun replaces the first run containing tag with replacement XML. Any

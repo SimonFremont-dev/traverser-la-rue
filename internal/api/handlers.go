@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -57,18 +58,21 @@ func (h *Handlers) SetupRoutes(r *mux.Router) {
 		add:    h.service.AddExperience,
 		update: h.service.UpdateExperience,
 		remove: h.service.DeleteExperience,
+		get:    h.service.GetExperience,
 		setID:  func(e *models.ProfileExperience, id int) { e.ID = id },
 	})
 	registerEntityRoutes(r, "/api/profiles/{id}/education", "eduId", entityCRUD[models.ProfileEducation]{
 		add:    h.service.AddEducation,
 		update: h.service.UpdateEducation,
 		remove: h.service.DeleteEducation,
+		get:    h.service.GetEducation,
 		setID:  func(e *models.ProfileEducation, id int) { e.ID = id },
 	})
 	registerEntityRoutes(r, "/api/profiles/{id}/projects", "projId", entityCRUD[models.Project]{
 		add:    h.service.AddProject,
 		update: h.service.UpdateProject,
 		remove: h.service.DeleteProject,
+		get:    h.service.GetProject,
 		setID:  func(p *models.Project, id int) { p.ID = id },
 	})
 
@@ -981,6 +985,7 @@ type entityCRUD[T any] struct {
 	add    func(profileID int, entity *T) error
 	update func(profileID int, entity *T) error
 	remove func(profileID, entityID int) error
+	get    func(profileID, entityID int) (*T, error)
 	setID  func(entity *T, id int)
 }
 
@@ -1041,7 +1046,10 @@ func addEntityHandler[T any](crud entityCRUD[T]) http.HandlerFunc {
 	}
 }
 
-// updateEntityHandler handles PUT on a single entity.
+// updateEntityHandler handles PUT on a single entity. It does a
+// read-modify-write: the existing row is loaded first, then only the fields
+// present in the request body are overlaid, so a partial payload (e.g. only
+// include_in_export) cannot wipe the other columns.
 func updateEntityHandler[T any](crud entityCRUD[T], idVar string) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		profileID, entityID, err := parseProfileAndEntityID(request, idVar)
@@ -1051,9 +1059,14 @@ func updateEntityHandler[T any](crud entityCRUD[T], idVar string) http.HandlerFu
 			return
 		}
 
-		var entity T
+		existing, err := crud.get(profileID, entityID)
+		if err != nil {
+			http.Error(writer, err.Error(), http.StatusNotFound)
 
-		err = json.NewDecoder(request.Body).Decode(&entity)
+			return
+		}
+
+		entity, err := mergePatch[T](existing, request.Body)
 		if err != nil {
 			http.Error(writer, err.Error(), http.StatusBadRequest)
 
@@ -1071,6 +1084,47 @@ func updateEntityHandler[T any](crud entityCRUD[T], idVar string) http.HandlerFu
 
 		writeJSON(writer, http.StatusOK, entity)
 	}
+}
+
+// mergePatch overlays the JSON fields from body onto existing and returns the
+// merged entity. Only keys present in body override the existing values.
+//
+//nolint:ireturn // generic return needed for type-safe merge
+func mergePatch[T any](existing *T, body io.Reader) (T, error) {
+	var patch map[string]json.RawMessage
+
+	err := json.NewDecoder(body).Decode(&patch)
+	if err != nil {
+		return *existing, fmt.Errorf("invalid JSON body: %w", err)
+	}
+
+	existingJSON, err := json.Marshal(existing)
+	if err != nil {
+		return *existing, fmt.Errorf("failed to marshal existing entity: %w", err)
+	}
+
+	var merged map[string]json.RawMessage
+
+	err = json.Unmarshal(existingJSON, &merged)
+	if err != nil {
+		return *existing, fmt.Errorf("failed to unmarshal existing entity: %w", err)
+	}
+
+	maps.Copy(merged, patch)
+
+	mergedJSON, err := json.Marshal(merged)
+	if err != nil {
+		return *existing, fmt.Errorf("failed to marshal merged entity: %w", err)
+	}
+
+	var entity T
+
+	err = json.Unmarshal(mergedJSON, &entity)
+	if err != nil {
+		return *existing, fmt.Errorf("failed to unmarshal merged entity: %w", err)
+	}
+
+	return entity, nil
 }
 
 // deleteEntityHandler handles DELETE on a single entity.

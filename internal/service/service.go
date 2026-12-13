@@ -562,6 +562,16 @@ func (s *Service) DeleteExperience(profileID, expID int) error {
 	return wrapRepoOp("failed to delete experience", s.repo.DeleteExperience(profileID, expID))
 }
 
+// GetExperience returns a single work experience by ID.
+func (s *Service) GetExperience(profileID, expID int) (*models.ProfileExperience, error) {
+	exp, err := s.repo.GetExperience(profileID, expID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get experience: %w", err)
+	}
+
+	return exp, nil
+}
+
 // --- Education operations ---.
 
 // AddEducation adds an education entry to a profile.
@@ -579,6 +589,16 @@ func (s *Service) DeleteEducation(profileID, eduID int) error {
 	return wrapRepoOp("failed to delete education", s.repo.DeleteEducation(profileID, eduID))
 }
 
+// GetEducation returns a single education entry by ID.
+func (s *Service) GetEducation(profileID, eduID int) (*models.ProfileEducation, error) {
+	edu, err := s.repo.GetEducation(profileID, eduID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get education: %w", err)
+	}
+
+	return edu, nil
+}
+
 // --- Project operations ---.
 
 // AddProject adds a project to a profile.
@@ -594,6 +614,16 @@ func (s *Service) UpdateProject(profileID int, project *models.Project) error {
 // DeleteProject deletes a project.
 func (s *Service) DeleteProject(profileID, projectID int) error {
 	return wrapRepoOp("failed to delete project", s.repo.DeleteProject(profileID, projectID))
+}
+
+// GetProject returns a single project by ID.
+func (s *Service) GetProject(profileID, projectID int) (*models.Project, error) {
+	proj, err := s.repo.GetProject(profileID, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get project: %w", err)
+	}
+
+	return proj, nil
 }
 
 // --- Entity skill links ---.
