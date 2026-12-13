@@ -103,8 +103,10 @@ Where `<sha>` is the full commit hash from `git rev-parse HEAD`.
 
 **If on a feature branch** (e.g., `feat/<feature-name>`):
 - The commit goes to the feature branch
-- Do NOT push yet (pushing happens in the PR step)
-- The feature branch will be pushed when creating the PR
+- **Push immediately** so the draft PR (opened at feature-spec time) stays current and CI re-runs:
+  ```bash
+  git push
+  ```
 
 **If on main branch**:
 - Warn the user: "You're committing directly to main. Consider creating a feature branch first."
@@ -115,8 +117,9 @@ Where `<sha>` is the full commit hash from `git rev-parse HEAD`.
 In the orchestrate flow, this step:
 - Reads verification.md (or feature verification)
 - Commits to the current branch
+- Pushes the current branch (the draft PR opened at feature-spec time stays current)
 - Appends to docs/008-commits.md (project) or docs/features/<feature>/007-commits.md (feature)
-- Next step: pr (which will push the branch and create PR if on a feature branch)
+- Next step: pr (which updates the existing PR and confirms all PR checks passed)
 
 ### 9. Conventional commit validation
 
@@ -132,9 +135,9 @@ This skill **commits to the current branch**, which could be:
 
 **Best practice**: 
 - Always develop features on their own branches
-- Commit to the feature branch during development
-- Push the feature branch when creating the PR
-- Merge PR to main after review
+- Open a draft PR as soon as the branch exists (feature-spec does this)
+- Push the feature branch after every commit so the PR stays current
+- Merge PR to main only after review and with all PR checks green
 
 ## Git Commands Reference
 

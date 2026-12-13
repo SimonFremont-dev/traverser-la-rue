@@ -1,8 +1,8 @@
 ---
 name: feature-spec
-description: Interactively define a feature specification, referencing the project spec. Creates feature-specific spec files under docs/features/. If git is enabled, creates a new branch for the feature. Step 1 of the feature development flow.
+description: Interactively define a feature specification, referencing the project spec. Creates feature-specific spec files under docs/features/. If git is enabled, creates a new branch for the feature and immediately opens a draft PR for it. Step 1 of the feature development flow.
 input: user answers (interactive), docs/001-project-spec.md (required for context and git settings)
-output: docs/features/<feature-name>/001-spec.md, git branch (if git enabled)
+output: docs/features/<feature-name>/001-spec.md, git branch + draft PR opened before any work starts (if git enabled)
 ---
 
 # Feature Specification
@@ -82,6 +82,27 @@ Ask the user about the feature, batching related questions:
 - Skip branch creation
 - All work happens on the current branch
 
+### 4b. Push the branch and open a draft PR (before any work starts)
+
+**If `Git Enabled = yes`, immediately after creating the branch — before design,
+plan, or any implementation work — open a draft PR so that CI runs on every
+push from the very first commit:**
+
+1. **Push the branch**:
+   ```bash
+   git push --set-upstream origin <branch-name>
+   ```
+2. **Open a draft PR** targeting the main branch from the project spec:
+   ```bash
+   gh pr create --title "<type>: <feature-name>" --body "Spec: docs/features/<feature-name>/001-spec.md" --base <main-branch> --head <branch-name> --draft
+   ```
+3. **Record the PR** number and URL:
+   - In the feature spec file (`docs/features/<feature-name>/001-spec.md`, Git Information section)
+   - In a tracking file: `.vibe/feature-branches/<feature-name>.pr` containing the PR number
+   - Create `docs/features/<feature-name>/008-pr.md` as a placeholder; the final `pr` step fills it in
+
+**If `Git Enabled = no`:** skip — no branch, no PR.
+
 ### 5. Write the feature spec
 
 Create `docs/features/<feature-name>/001-spec.md` with a structured format:
@@ -146,6 +167,7 @@ Create `docs/features/<feature-name>/001-spec.md` with a structured format:
 ## Git Information
 - Branch: <branch-name>
 - Base branch: <main branch from project-spec>
+- PR: <pr-url> (draft — opened before implementation started)
 - PR target: <main branch>
 ```
 
@@ -160,13 +182,13 @@ language rules, and quality gates that apply to this feature.
 ### 7. Integration with orchestrate
 
 For feature development, the orchestrate flow becomes:
-1. **feature-spec** → `docs/features/<feature>/001-spec.md` + git branch (if enabled)
+1. **feature-spec** → `docs/features/<feature>/001-spec.md` + git branch + **draft PR opened immediately** (if enabled)
 2. **design** → `docs/features/<feature>/002-design.md` (reads feature spec + project spec)
 3. **plan** → `docs/features/<feature>/tasks/001-*.md, ...`
 4. **implement** → `docs/features/<feature>/004-implementation.md`
 5. **verify** → `docs/features/<feature>/005-verification.md`
-6. **commit** → commits to current branch (feature branch if git enabled)
-7. **pr** → creates PR from current branch to main (if git enabled)
+6. **commit** → commits to current branch and pushes, keeping the PR up to date (feature branch if git enabled)
+7. **pr** → updates the existing PR and confirms **all PR checks passed** before the work is finished (if git enabled)
 
 ### 8. Returning to previous branch
 
@@ -186,10 +208,10 @@ The previous branch name is stored in `.vibe/feature-branches/<feature-name>.bra
 
 When `Git Enabled = yes` in the project spec:
 
-1. **This skill** creates a new branch for the feature
+1. **This skill** creates a new branch for the feature, pushes it, and **opens a draft PR immediately** — before any implementation work starts, so CI runs on every push
 2. **All subsequent work** (design, plan, implement, verify) happens on this branch
-3. **commit skill** commits changes to the current (feature) branch
-4. **pr skill** creates a PR from the feature branch to `main`
+3. **commit skill** commits changes to the current (feature) branch and pushes, keeping the PR up to date
+4. **pr skill** updates the existing PR and waits until **all PR checks pass** — the work is not finished until they do
 5. **PR must be reviewed and approved** before merging
 6. After merge, return to the previous branch
 
