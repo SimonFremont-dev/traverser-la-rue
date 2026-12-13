@@ -169,3 +169,94 @@ test("adding a skill keeps the panel open and updates the linked count", async (
   const linkedList = panel.querySelector(".linked-skills") as HTMLElement;
   expect(within(linkedList).getByText("Docker")).toBeTruthy();
 });
+
+test("dropping a skill not in the dictionary creates a custom skill and links it", async () => {
+  const baseProfile = {
+    id: 1,
+    name: "Jane",
+    family_name: "Doe",
+    email: "jane@example.com",
+    experience: [
+      {
+        id: 10,
+        profile_id: 1,
+        position: "Backend Dev",
+        company: "Acme",
+        start_date: "2020-01",
+        include_in_export: true,
+        skills: [] as { id: number; name: string; source: string }[],
+      },
+    ],
+    education: [],
+    projects: [],
+    custom_skills: [] as { id: number; profile_id: number; name: string }[],
+  };
+  let customSkillCreated = false;
+  let linkedViaCustom = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      let payload: unknown = [];
+      const method = init?.method ?? "GET";
+      if (url === "/api/profile" || url === "/api/profiles/1") {
+        payload = linkedViaCustom
+          ? {
+              ...baseProfile,
+              experience: [
+                {
+                  ...baseProfile.experience[0],
+                  skills: [{ id: 200, name: "Kafka", source: "custom" }],
+                },
+              ],
+              custom_skills: [{ id: 200, profile_id: 1, name: "Kafka" }],
+            }
+          : baseProfile;
+      } else if (url === "/api/profiles/1/experiences/10/skills" && method === "POST") {
+        const body = JSON.parse(init?.body as string) as Record<string, unknown>;
+        if (body.skill_name === "Kafka" && !body.custom_skill_id) {
+          // Simulate dictionary miss
+          return Promise.resolve({
+            ok: false,
+            status: 400,
+            statusText: "Bad Request",
+            json: async () => ({}),
+            text: async () => "failed to resolve skill ID: skill not found in dictionary: Kafka",
+          });
+        }
+        if (body.custom_skill_id === 200) {
+          linkedViaCustom = true;
+          payload = {};
+        }
+      } else if (url === "/api/profiles/1/custom-skills" && method === "POST") {
+        customSkillCreated = true;
+        payload = { id: 200, profile_id: 1, name: "Kafka" };
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        json: async () => payload,
+        text: async () => JSON.stringify(payload),
+      });
+    }),
+  );
+
+  const { container } = render(<App />);
+  const card = (await screen.findByText("Backend Dev")).closest(".item-card") as HTMLElement;
+  const dataTransfer = {
+    getData: vi.fn().mockReturnValue("Kafka"),
+    dropEffect: "",
+  };
+  fireEvent.drop(card, { dataTransfer });
+
+  await waitFor(() => {
+    expect(customSkillCreated).toBe(true);
+  });
+  await waitFor(() => {
+    expect(linkedViaCustom).toBe(true);
+  });
+  await waitFor(() => {
+    const tags = container.querySelectorAll(".skill-tag");
+    expect(Array.from(tags).some((t) => t.textContent === "Kafka")).toBe(true);
+  });
+});

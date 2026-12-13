@@ -10,6 +10,7 @@ import type {
   CreateItemRequest,
   CreateProjectRequest,
   EntityKind,
+  LinkSkillRequest,
   MatchResult,
   Profile,
   SelectedItem,
@@ -373,6 +374,22 @@ export default function App() {
       showToast('URL loaded! Click "Load" to extract keywords.', "info");
     });
 
+  const linkSkillToTarget = async (
+    profileId: number,
+    kind: EntityKind,
+    itemId: number,
+    body: LinkSkillRequest,
+  ) => {
+    switch (kind) {
+      case "experience":
+        return api.linkExperienceSkill(profileId, itemId, body);
+      case "education":
+        return api.linkEducationSkill(profileId, itemId, body);
+      case "project":
+        return api.linkProjectSkill(profileId, itemId, body);
+    }
+  };
+
   const onDropSkill = (skillName: string, target: SelectedItem) =>
     void run("Linking skill...", async () => {
       if (!profile) {
@@ -382,22 +399,20 @@ export default function App() {
       if (!trimmed) {
         return;
       }
-      switch (target.kind) {
-        case "experience":
-          await api.linkExperienceSkill(profile.id, target.item.id, {
-            skill_name: trimmed,
-          });
-          break;
-        case "education":
-          await api.linkEducationSkill(profile.id, target.item.id, {
-            skill_name: trimmed,
-          });
-          break;
-        case "project":
-          await api.linkProjectSkill(profile.id, target.item.id, {
-            skill_name: trimmed,
-          });
-          break;
+      try {
+        // Try linking by name first (works when the skill is in the dictionary)
+        await linkSkillToTarget(profile.id, target.kind, target.item.id, {
+          skill_name: trimmed,
+        });
+      } catch {
+        // Skill not in the dictionary — create it as a custom skill, then link
+        const created = await api.createCustomSkill(profile.id, {
+          name: trimmed,
+        });
+        await linkSkillToTarget(profile.id, target.kind, target.item.id, {
+          custom_skill_id: created.id,
+          skill_name: trimmed,
+        });
       }
       await refresh();
       showToast(`Skill "${trimmed}" linked to ${target.kind} #${target.item.id}!`, "info");
