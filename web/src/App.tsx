@@ -4,6 +4,7 @@ import { LoadingOverlay, ToastMessage } from "./components/Feedback";
 import { JobOfferPanel } from "./components/JobOfferPanel";
 import { MainPanel } from "./components/MainPanel";
 import { SkillPanel } from "./components/SkillPanel";
+import { computeExperienceScore } from "./matching";
 import type {
   CreateEducationRequest,
   CreateExperienceRequest,
@@ -42,6 +43,9 @@ export default function App() {
     ReadonlySet<string>
   >(new Set());
   const [matchResult, setMatchResult] = useState<MatchResult | null>(null);
+  const [experienceScores, setExperienceScores] = useState<Map<number, number>>(
+    new Map(),
+  );
   const [loading, setLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("Processing...");
   const [toast, setToast] = useState<Toast | null>(null);
@@ -145,6 +149,49 @@ export default function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile, keywords, runMatch]);
+
+  // Compute per-experience scores and auto-check >=50% whenever matchResult changes
+  useEffect(() => {
+    if (!profile || !matchResult || keywords.length === 0) {
+      setExperienceScores(new Map());
+      return;
+    }
+    const activeKeywords = keywords.filter(
+      (k) => !deactivatedKeywords.has(k.toLowerCase()),
+    );
+    if (activeKeywords.length === 0) {
+      setExperienceScores(new Map());
+      return;
+    }
+    const scores = new Map<number, number>();
+    for (const exp of profile.experience) {
+      scores.set(
+        exp.id,
+        computeExperienceScore(
+          exp.skills.map((s) => s.name),
+          activeKeywords,
+        ),
+      );
+    }
+    setExperienceScores(scores);
+
+    // Auto-check experiences with score >= 50% that are not already included
+    for (const exp of profile.experience) {
+      if (exp.include_in_export) {
+        continue;
+      }
+      const score = scores.get(exp.id) ?? 0;
+      if (score >= 50) {
+        void api
+          .updateExperience(profile.id, exp.id, { include_in_export: true })
+          .then(() => refresh())
+          .catch(() => {
+            // Silently ignore — the user can still check manually
+          });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchResult]);
 
   const onProfileFieldChange = (
     field: "name" | "family_name" | "email" | "phone",
@@ -477,6 +524,7 @@ export default function App() {
               profile={profile}
               selected={selected}
               matchResult={matchResult}
+              experienceScores={experienceScores}
               onProfileFieldChange={onProfileFieldChange}
               onSelectItem={setSelected}
               onAddItem={onAddItem}

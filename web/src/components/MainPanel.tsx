@@ -16,6 +16,7 @@ interface MainPanelProps {
   profile: Profile;
   selected: SelectedItem | null;
   matchResult: MatchResult | null;
+  experienceScores?: Map<number, number>;
   onProfileFieldChange: (
     field: "name" | "family_name" | "email" | "phone",
     value: string,
@@ -69,11 +70,17 @@ function isSkillMatched(
   return matchResult.matched.some((keyword) => keyword.toLowerCase() === lower);
 }
 
+function ScoreBadge({ score }: { score: number }) {
+  const cls = score >= 50 ? "score-badge high" : "score-badge";
+  return <span className={cls}>{score}% match</span>;
+}
+
 function ItemCard({
   kind,
   item,
   selected,
   matchResult,
+  score,
   onSelectItem,
   onDeleteItem,
   onToggleInclude,
@@ -84,6 +91,7 @@ function ItemCard({
   item: EntityItem;
   selected: SelectedItem | null;
   matchResult: MatchResult | null;
+  score?: number;
   onSelectItem: (selected: SelectedItem | null) => void;
   onDeleteItem: (selected: SelectedItem) => void;
   onToggleInclude: (selected: SelectedItem, include: boolean) => void;
@@ -162,6 +170,9 @@ function ItemCard({
           <strong>{itemTitle(kind, item)}</strong>
           <span className="item-subtitle">{itemSubtitle(kind, item)}</span>
         </div>
+        {kind === "experience" && score !== undefined && (
+          <ScoreBadge score={score} />
+        )}
         <div className="item-card-actions" onClick={(e) => e.stopPropagation()}>
           <button className="btn btn-secondary btn-sm" onClick={startEdit}>
             Edit
@@ -446,6 +457,7 @@ export function MainPanel({
   profile,
   selected,
   matchResult,
+  experienceScores,
   onProfileFieldChange,
   onSelectItem,
   onAddItem,
@@ -456,6 +468,8 @@ export function MainPanel({
   onExport,
   onDropSkill,
 }: MainPanelProps) {
+  const [addType, setAddType] = useState<EntityKind>("experience");
+
   const sections: { kind: EntityKind; title: string; items: EntityItem[] }[] = [
     { kind: "experience", title: "Experiences", items: profile.experience },
     { kind: "education", title: "Education", items: profile.education },
@@ -523,6 +537,11 @@ export function MainPanel({
                 item={item}
                 selected={selected}
                 matchResult={matchResult}
+                score={
+                  section.kind === "experience" && experienceScores
+                    ? experienceScores.get(item.id)
+                    : undefined
+                }
                 onSelectItem={onSelectItem}
                 onDeleteItem={onDeleteItem}
                 onToggleInclude={onToggleInclude}
@@ -534,10 +553,25 @@ export function MainPanel({
         </div>
       ))}
 
-      <div className="add-forms">
-        <AddExperienceForm onAddItem={onAddItem} />
-        <AddEducationForm onAddItem={onAddItem} />
-        <AddProjectForm onAddItem={onAddItem} />
+      <div className="add-section">
+        <h3>Add</h3>
+        <div className="input-group">
+          <label htmlFor="add-type-select">Type:</label>
+          <select
+            id="add-type-select"
+            value={addType}
+            onChange={(e) => setAddType(e.target.value as EntityKind)}
+          >
+            <option value="experience">Experience</option>
+            <option value="education">Education</option>
+            <option value="project">Project</option>
+          </select>
+        </div>
+        {addType === "experience" && (
+          <AddExperienceForm onAddItem={onAddItem} />
+        )}
+        {addType === "education" && <AddEducationForm onAddItem={onAddItem} />}
+        {addType === "project" && <AddProjectForm onAddItem={onAddItem} />}
       </div>
 
       <div className="btn-group">

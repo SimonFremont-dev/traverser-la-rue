@@ -154,3 +154,46 @@ test("drag start sets the skill name in dataTransfer", () => {
   expect(dataTransfer.setData).toHaveBeenCalledWith("text/plain", "Go");
   expect(dataTransfer.effectAllowed).toBe("copy");
 });
+
+test("shows match percentage when keywords and matchResult are present", () => {
+  const matchResult: MatchResult = {
+    matched: ["Go", "Docker"],
+    unmatched: ["Kubernetes", "COBOL"],
+  };
+  renderPanel({
+    keywords: ["Go", "Docker", "Kubernetes", "COBOL"],
+    matchResult,
+  });
+  expect(screen.getByText(/match: 50% \(2\/4\)/i)).toBeTruthy();
+});
+
+test("match percentage is hidden when no keywords", () => {
+  renderPanel({ keywords: [], matchResult: { matched: [], unmatched: [] } });
+  expect(screen.queryByText(/match:/i)).toBeNull();
+});
+
+test("match percentage is hidden when matchResult is null", () => {
+  renderPanel({ keywords: ["Go", "Docker"], matchResult: null });
+  expect(screen.queryByText(/match:/i)).toBeNull();
+});
+
+test("match percentage accounts for deactivated keywords", () => {
+  const deactivated: ReadonlySet<string> = new Set(["cobol"]);
+  const matchResult: MatchResult = {
+    matched: ["Go", "Docker"],
+    unmatched: ["Kubernetes"],
+  };
+  renderPanel({
+    keywords: ["Go", "Docker", "Kubernetes", "COBOL"],
+    deactivated,
+    matchResult,
+  });
+  // 3 active (COBOL deactivated), 2 matched → 67%
+  expect(screen.getByText(/match: 67% \(2\/3\)/i)).toBeTruthy();
+});
+
+test("match percentage shows 100% when all active keywords matched", () => {
+  const matchResult: MatchResult = { matched: ["Go", "Docker"], unmatched: [] };
+  renderPanel({ keywords: ["Go", "Docker"], matchResult });
+  expect(screen.getByText(/match: 100% \(2\/2\)/i)).toBeTruthy();
+});

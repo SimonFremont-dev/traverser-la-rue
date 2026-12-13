@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { computeMatchPercentage } from "../matching";
 import type { MatchResult } from "../types";
 
 export function JobOfferPanel({
@@ -39,6 +40,14 @@ export function JobOfferPanel({
   const cancelAddSkill = () => {
     setSelectionPrompt(null);
   };
+
+  const totalActive = keywords.filter(
+    (k) => !deactivated.has(k.toLowerCase()),
+  ).length;
+  const matchPercentage =
+    keywords.length > 0 && matchResult !== null
+      ? computeMatchPercentage(matchResult.matched, totalActive)
+      : null;
 
   return (
     <aside className="panel job-offer-panel">
@@ -85,6 +94,13 @@ export function JobOfferPanel({
           Load
         </button>
       </div>
+
+      {matchPercentage !== null && (
+        <div className="match-percentage">
+          Match: {matchPercentage}% ({matchResult!.matched.length}/{totalActive}
+          )
+        </div>
+      )}
 
       {keywords.length > 0 && (
         <div className="match-results">
