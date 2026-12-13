@@ -1,4 +1,3 @@
-//nolint:exhaustruct,exhaustruct_v5 // http.Client only needs Timeout
 package sync
 
 import (
@@ -84,8 +83,9 @@ func (p *ROMEProvider) Fetch(ctx context.Context) ([]SkillEntry, error) {
 	}
 
 	var competences []romeCompetence
-	if err := json.NewDecoder(resp.Body).Decode(&competences); err != nil {
-		return nil, fmt.Errorf("failed to decode ROME response: %w", err)
+	decodeErr := json.NewDecoder(resp.Body).Decode(&competences)
+	if decodeErr != nil {
+		return nil, fmt.Errorf("failed to decode ROME response: %w", decodeErr)
 	}
 
 	entries := make([]SkillEntry, 0, len(competences))

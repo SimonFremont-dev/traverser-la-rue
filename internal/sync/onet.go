@@ -1,4 +1,3 @@
-//nolint:exhaustruct,exhaustruct_v5 // http.Client only needs Timeout
 package sync
 
 import (
@@ -96,8 +95,9 @@ func (p *ONETProvider) Fetch(ctx context.Context) ([]SkillEntry, error) {
 	}
 
 	var apiResp onetResponse
-	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
-		return nil, fmt.Errorf("failed to decode O*NET response: %w", err)
+	decodeErr := json.NewDecoder(resp.Body).Decode(&apiResp)
+	if decodeErr != nil {
+		return nil, fmt.Errorf("failed to decode O*NET response: %w", decodeErr)
 	}
 
 	entries := make([]SkillEntry, 0, len(apiResp.Element))

@@ -153,7 +153,7 @@ func TestESCOProvider_Fetch_MultipleLanguages(t *testing.T) {
 }
 
 func TestESCOProvider_Fetch_HTTPError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
@@ -169,7 +169,7 @@ func TestESCOProvider_Fetch_HTTPError(t *testing.T) {
 }
 
 func TestESCOProvider_Fetch_ContextCancelled(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(200 * time.Millisecond)
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(escoTestResponse(nil, nil, 0))
@@ -187,7 +187,7 @@ func TestESCOProvider_Fetch_ContextCancelled(t *testing.T) {
 }
 
 func TestESCOProvider_Fetch_EmptyResponse(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(escoTestResponse(nil, nil, 0))
 	}))
@@ -204,7 +204,7 @@ func TestESCOProvider_Fetch_EmptyResponse(t *testing.T) {
 }
 
 func TestESCOProvider_Fetch_UsesPreferredLabelOverTitle(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		resp := escoTestResponse(
 			[]escoConceptRef{{URI: "http://x/skill/1"}},
 			map[string]escoConceptDetail{

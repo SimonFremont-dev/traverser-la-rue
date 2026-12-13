@@ -12,8 +12,11 @@ type Config struct {
 	SQLitePath        string          `json:"sqlite_path"`
 	SQLDSN            string          `json:"sql_dsn,omitempty"`
 	KeywordCategories []string        `json:"keyword_categories"`
-	SkillSync         SkillSyncConfig `json:"skill_sync"` //nolint:tagliatelle // snake_case is the API/env contract
+	SkillSync         SkillSyncConfig `json:"skill_sync"` //nolint:tagliatelle // snake_case env contract
 }
+
+// envTrue is the string value for boolean true in env vars.
+const envTrue = "true"
 
 // SkillSyncConfig configures the official skill dictionary sync
 // (ESCO, ROME 4.0, O*NET) into the PostgreSQL skills dictionary.
@@ -46,7 +49,7 @@ func DefaultConfig() *Config {
 			"methodologies",
 			"testing",
 		},
-		SkillSync: SkillSyncConfig{
+		SkillSync: SkillSyncConfig{ //nolint:exhaustruct_v5 // defaults only set relevant fields
 			OnStartup:   false,
 			ESCOEnabled: true,
 			ESCOLangs:   []string{"en", "fr"},
@@ -93,7 +96,7 @@ func LoadFromEnv() *Config {
 	}
 
 	// Skill sync configuration
-	if v := os.Getenv("SKILL_SYNC_ON_STARTUP"); v == "true" {
+	if v := os.Getenv("SKILL_SYNC_ON_STARTUP"); v == envTrue {
 		config.SkillSync.OnStartup = true
 	}
 	if v := os.Getenv("SKILL_SYNC_ESCO_ENABLED"); v == "false" {
@@ -105,13 +108,13 @@ func LoadFromEnv() *Config {
 			config.SkillSync.ESCOLangs[i] = strings.TrimSpace(l)
 		}
 	}
-	if v := os.Getenv("SKILL_SYNC_ROME_ENABLED"); v == "true" {
+	if v := os.Getenv("SKILL_SYNC_ROME_ENABLED"); v == envTrue {
 		config.SkillSync.ROMEEnabled = true
 	}
 	if v := os.Getenv("ROME_API_TOKEN"); v != "" {
 		config.SkillSync.ROMEToken = v
 	}
-	if v := os.Getenv("SKILL_SYNC_ONET_ENABLED"); v == "true" {
+	if v := os.Getenv("SKILL_SYNC_ONET_ENABLED"); v == envTrue {
 		config.SkillSync.ONETEnabled = true
 	}
 	if v := os.Getenv("ONET_API_EMAIL"); v != "" {

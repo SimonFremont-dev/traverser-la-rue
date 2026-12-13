@@ -27,11 +27,11 @@ dictionary contains both hard skills (technical) and soft skills
 
 ## Sources
 
-| Source | Type | Auth | Language | Soft skills | Priority |
-|--------|------|------|----------|-------------|----------|
-| ESCO v1.2.x | REST API + CSV | None for CSV; API optional | en, fr, 26 more | Yes (transversal pillar) | 1 |
-| ROME 4.0 | REST API (data.gouv.fr) | Free token | fr | Yes (savoir-être) | 2 |
-| O*NET 29.x | Web Services API v2.0 | Free API key (email+key) | en | Yes (abilities, social skills) | 3 |
+| Source      | Type                    | Auth                       | Language        | Soft skills                    | Priority |
+| ----------- | ----------------------- | -------------------------- | --------------- | ------------------------------ | -------- |
+| ESCO v1.2.x | REST API + CSV          | None for CSV; API optional | en, fr, 26 more | Yes (transversal pillar)       | 1        |
+| ROME 4.0    | REST API (data.gouv.fr) | Free token                 | fr              | Yes (savoir-être)              | 2        |
+| O*NET 29.x  | Web Services API v2.0   | Free API key (email+key)   | en              | Yes (abilities, social skills) | 3        |
 
 ## Configuration (env vars, following existing `SQL_DSN` pattern)
 
@@ -49,9 +49,9 @@ ONET_API_KEY=                   # O*NET API key
 ## Acceptance criteria
 
 - [ ] After `make run` with `SKILL_SYNC_ON_STARTUP=true` and PostgreSQL up,
-  `SELECT COUNT(*) FROM skill WHERE source_id = (SELECT id FROM source WHERE name='ESCO')`
-  returns > 1000 (ESCO has ~13,000 skills across all pillars; a filtered
-  subset is acceptable).
+      `SELECT COUNT(*) FROM skill WHERE source_id = (SELECT id FROM source WHERE name='ESCO')`
+      returns > 1000 (ESCO has ~13,000 skills across all pillars; a filtered
+      subset is acceptable).
 - [ ] Soft skills appear: `SELECT COUNT(*) FROM skill s JOIN type t ON s.type_id=t.id WHERE t.name IN ('Soft Skill','Transversal Skill')` returns > 50.
 - [ ] Re-running the server does not duplicate skills (idempotent).
 - [ ] `make skill-sync` prints a summary (source, count inserted, duration).

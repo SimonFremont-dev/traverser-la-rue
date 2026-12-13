@@ -48,15 +48,16 @@ func main() {
 		}
 
 		// Sync official skill dictionaries on startup if enabled
-		if cfg.SkillSync.OnStartup {
+		if cfg.SkillSync.OnStartup { //nolint:wsl_v5 // readability
 			providers := sync.BuildProviders(cfg.SkillSync)
 			if len(providers) == 0 {
 				log.Println("skill sync: no providers enabled")
 			} else {
 				skillRepo := repository.NewSkillSQLRepository(sqlRepo.DB())
 				syncSvc := sync.NewSkillSyncService(sync.NewSQLRepoAdapter(skillRepo), providers, false)
-				if _, err := syncSvc.SyncAll(context.Background()); err != nil {
-					log.Printf("Warning: skill sync failed: %v", err)
+				_, syncErr := syncSvc.SyncAll(context.Background())
+				if syncErr != nil {
+					log.Printf("Warning: skill sync failed: %v", syncErr)
 				}
 			}
 		}

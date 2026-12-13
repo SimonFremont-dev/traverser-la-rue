@@ -48,14 +48,6 @@ func newStubRepo() *stubSkillRepo {
 	}
 }
 
-// skillRepo abstracts the SkillSQLRepository methods used by the service.
-type skillRepo interface {
-	GetSourceByName(name string) (sourceID int, lastSyncedAt time.Time, err error)
-	ResolveTypeID(typeName string) (int, error)
-	BulkInsertSkillsForSource(sourceID int, entries []SkillEntry, resolveType func(string) (int, error)) (int, error)
-	UpdateSourceSyncMetadata(sourceName, version string) error
-}
-
 // stubRepoAdapter adapts stubSkillRepo to skillRepo.
 type stubRepoAdapter struct {
 	repo *stubSkillRepo

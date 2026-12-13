@@ -24,7 +24,7 @@ type ESCOConfig struct {
 	BaseURL    string       // e.g. "https://ec.europa.eu/esco/api"
 	Langs      []string     // languages to fetch, e.g. ["en", "fr"]
 	Version    string       // upstream version, e.g. "v1.2.1"
-	HTTPClient *http.Client //nolint:exhaustruct,exhaustruct_v5,lll // only Timeout matters here
+	HTTPClient *http.Client //nolint:exhaustruct_v5,lll // only Timeout matters
 	PageLimit  int          // optional; defaults to 100
 	PageDelay  time.Duration
 }
@@ -114,9 +114,8 @@ func (p *ESCOProvider) fetchLanguage(ctx context.Context, lang string) ([]SkillE
 	offset := 0
 
 	for {
-		ctxErr := ctx.Err()
-		if ctxErr != nil {
-			return nil, ctxErr
+		if err := ctx.Err(); err != nil {
+			return nil, err //nolint:noinlineerr // ctx check
 		}
 
 		resp, err := p.fetchPage(ctx, lang, offset)
@@ -125,22 +124,12 @@ func (p *ESCOProvider) fetchLanguage(ctx context.Context, lang string) ([]SkillE
 		}
 
 		for _, conceptRef := range resp.Concepts {
-			detail, ok := resp.Embedded[conceptRef.URI]
+			entry, ok := conceptToEntry(resp.Embedded[conceptRef.URI], lang)
 			if !ok {
 				continue
 			}
 
-			name := langMap(detail.PreferredLabel, lang)
-			if name == "" {
-				name = detail.Title
-			}
-
-			entries = append(entries, SkillEntry{
-				Name:        name,
-				ExternalID:  detail.URI,
-				Description: langMap(detail.Description, lang),
-				TypeName:    typeOther,
-			})
+			entries = append(entries, entry)
 		}
 
 		offset += len(resp.Concepts)
@@ -160,6 +149,24 @@ func (p *ESCOProvider) fetchLanguage(ctx context.Context, lang string) ([]SkillE
 	return entries, nil
 }
 
+// conceptToEntry converts an ESCO concept detail to a SkillEntry.
+func conceptToEntry(detail escoConceptDetail, lang string) (SkillEntry, bool) {
+	name := langMap(detail.PreferredLabel, lang)
+	if name == "" {
+		name = detail.Title
+	}
+	if name == "" {
+		return SkillEntry{}, false
+	}
+
+	return SkillEntry{
+		Name:        name,
+		ExternalID:  detail.URI,
+		Description: langMap(detail.Description, lang),
+		TypeName:    typeOther,
+	}, true
+}
+
 // fetchPage retrieves one page of ESCO concepts.
 func (p *ESCOProvider) fetchPage(ctx context.Context, lang string, offset int) (*escoAPIResponse, error) {
 	parsedURL, err := url.Parse(p.cfg.BaseURL + "/resource/concept")
@@ -167,13 +174,13 @@ func (p *ESCOProvider) fetchPage(ctx context.Context, lang string, offset int) (
 		return nil, fmt.Errorf("invalid base URL: %w", err)
 	}
 
-	q := parsedURL.Query()
-	q.Set("isInScheme", "http://data.europa.eu/esco/concept-scheme/skills")
-	q.Set("language", lang)
-	q.Set("offset", strconv.Itoa(offset))
-	q.Set("limit", strconv.Itoa(p.cfg.PageLimit))
-	q.Set("selectedVersion", p.cfg.Version)
-	parsedURL.RawQuery = q.Encode()
+	query := parsedURL.Query()
+	query.Set("isInScheme", "http://data.europa.eu/esco/concept-scheme/skills")
+	query.Set("language", lang)
+	query.Set("offset", strconv.Itoa(offset))
+	query.Set("limit", strconv.Itoa(p.cfg.PageLimit))
+	query.Set("selectedVersion", p.cfg.Version)
+	parsedURL.RawQuery = query.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsedURL.String(), nil)
 	if err != nil {
@@ -193,8 +200,9 @@ func (p *ESCOProvider) fetchPage(ctx context.Context, lang string, offset int) (
 	}
 
 	var apiResp escoAPIResponse
-	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
-		return nil, fmt.Errorf("failed to decode ESCO response: %w", err)
+	decodeErr := json.NewDecoder(resp.Body).Decode(&apiResp)
+	if decodeErr != nil {
+		return nil, fmt.Errorf("failed to decode ESCO response: %w", decodeErr)
 	}
 
 	return &apiResp, nil

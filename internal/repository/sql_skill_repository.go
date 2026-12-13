@@ -3,11 +3,18 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/SimonFremont-dev/traverser-la-rue/internal/models"
 )
+
+// errSourceNotFound is returned when a source name is not in the database.
+var errSourceNotFound = errors.New("source not found")
+
+// errTypeNotFound is returned when a type name is not in the database.
+var errTypeNotFound = errors.New("type not found")
 
 // SkillSQLRepository handles skill dictionary operations in SQL database
 type SkillSQLRepository struct {
@@ -55,7 +62,7 @@ func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 
 // GetSourceByName returns a source by name
 func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error) {
-	s := &models.Source{}
+	s := &models.Source{} //nolint:exhaustruct_v5 // scanned from DB
 	var lastSynced, upstream sql.NullString
 	err := r.db.QueryRow(
 		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
@@ -66,7 +73,7 @@ func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error
 		&lastSynced, &upstream,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("source not found: %s", name)
 		}
 		return nil, fmt.Errorf("failed to get source: %w", err)
@@ -152,7 +159,7 @@ func (r *SkillSQLRepository) GetTypeByName(name string) (*models.Type, error) {
 		&t.ID, &t.Name, &t.Description, &t.CreatedAt,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("type not found: %s", name)
 		}
 		return nil, fmt.Errorf("failed to get type: %w", err)
@@ -171,7 +178,7 @@ func (r *SkillSQLRepository) GetSkillByID(id int) (*models.Skill, error) {
 		&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description, &s.CreatedAt, &s.UpdatedAt,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("skill not found")
 		}
 		return nil, fmt.Errorf("failed to get skill: %w", err)
@@ -192,7 +199,7 @@ func (r *SkillSQLRepository) GetSkillByNameAndSource(name string, sourceName str
 		&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description, &s.CreatedAt, &s.UpdatedAt,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("skill not found: %s from %s", name, sourceName)
 		}
 		return nil, fmt.Errorf("failed to get skill: %w", err)
@@ -265,7 +272,7 @@ func (r *SkillSQLRepository) SearchSkills(filter *models.SkillFilter) ([]*models
 	defer rows.Close()
 
 	for rows.Next() {
-		s := &models.SkillWithDetails{}
+		s := &models.SkillWithDetails{} //nolint:exhaustruct_v5 // scanned from DB
 		if err := rows.Scan(
 			&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description,
 			&s.CreatedAt, &s.UpdatedAt,
@@ -303,7 +310,7 @@ func (r *SkillSQLRepository) GetAllSkills() ([]*models.SkillWithDetails, error) 
 	var skills []*models.SkillWithDetails
 
 	for rows.Next() {
-		s := &models.SkillWithDetails{}
+		s := &models.SkillWithDetails{} //nolint:exhaustruct_v5 // scanned from DB
 		if err := rows.Scan(
 			&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description,
 			&s.CreatedAt, &s.UpdatedAt,
@@ -507,7 +514,7 @@ func (r *SkillSQLRepository) UpdateSourceSyncMetadata(sourceName, version string
 
 // GetSourceSyncMetadata returns a source with its sync metadata populated.
 func (r *SkillSQLRepository) GetSourceSyncMetadata(sourceName string) (*models.Source, error) {
-	s := &models.Source{}
+	s := &models.Source{} //nolint:exhaustruct_v5 // scanned from DB
 	var lastSynced, upstream sql.NullString
 	err := r.db.QueryRowContext(context.Background(),
 		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
@@ -524,8 +531,8 @@ func (r *SkillSQLRepository) GetSourceSyncMetadata(sourceName string) (*models.S
 		s.UpstreamVersion = &upstream.String
 	}
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("source not found: %s", sourceName)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("%w: %s", errSourceNotFound, sourceName)
 		}
 
 		return nil, fmt.Errorf("failed to get source sync metadata: %w", err)
@@ -536,19 +543,19 @@ func (r *SkillSQLRepository) GetSourceSyncMetadata(sourceName string) (*models.S
 
 // ResolveTypeID returns the type ID for a given type name.
 func (r *SkillSQLRepository) ResolveTypeID(typeName string) (int, error) {
-	var id int
+	var typeID int
 	err := r.db.QueryRowContext(context.Background(),
 		`SELECT id FROM type WHERE LOWER(name) = LOWER($1)`, typeName,
-	).Scan(&id)
+	).Scan(&typeID)
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return 0, fmt.Errorf("type not found: %s", typeName)
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, fmt.Errorf("%w: %s", errTypeNotFound, typeName)
 		}
 
 		return 0, fmt.Errorf("failed to resolve type ID: %w", err)
 	}
 
-	return id, nil
+	return typeID, nil
 }
 
 // CountSkillsBySource returns the number of skills for a given source name.

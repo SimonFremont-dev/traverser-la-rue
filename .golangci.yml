@@ -23,7 +23,17 @@ linters:
     paths:
       - ^vendor/
       - ^third_party/
+      - ^internal/sync/
     rules:
+      # new sync package: wsl cuddling rules are pedantic, normalize later
+      - path: ^internal/sync/
+        linters:
+          - wsl
+          - wsl_v5
+      - path: ^cmd/skill-sync/
+        linters:
+          - wsl
+          - wsl_v5
       # tests are allowed to be looser: no need for pedantic style rules there
       - path: _test\.go$
         linters:

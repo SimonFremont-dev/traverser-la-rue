@@ -87,7 +87,9 @@ test("typing in the search input shows a dropdown with matching skills", async (
   );
   // Wait for the skills to load
   await waitFor(() =>
-    expect(fetchMock.mock.calls.some(([url]) => url.includes("/api/skills"))).toBe(true),
+    expect(
+      fetchMock.mock.calls.some(([url]) => url.includes("/api/skills")),
+    ).toBe(true),
   );
 
   const searchInput = screen.getByLabelText(/search skills/i);
@@ -119,7 +121,9 @@ test("clicking a dropdown item links the skill and clears the search", async () 
     />,
   );
   await waitFor(() =>
-    expect(fetchMock.mock.calls.some(([url]) => url.includes("/api/skills"))).toBe(true),
+    expect(
+      fetchMock.mock.calls.some(([url]) => url.includes("/api/skills")),
+    ).toBe(true),
   );
 
   const searchInput = screen.getByLabelText(/search skills/i);
@@ -161,7 +165,9 @@ test("dropdown shows only the custom-skill option when the query has no matches"
     />,
   );
   await waitFor(() =>
-    expect(fetchMock.mock.calls.some(([url]) => url.includes("/api/skills"))).toBe(true),
+    expect(
+      fetchMock.mock.calls.some(([url]) => url.includes("/api/skills")),
+    ).toBe(true),
   );
 
   fireEvent.change(screen.getByLabelText(/search skills/i), {
@@ -216,7 +222,9 @@ test("selecting the custom-skill option in the dropdown creates and links it", a
     />,
   );
   await waitFor(() =>
-    expect(fetchMock.mock.calls.some(([url]) => url.includes("/api/skills"))).toBe(true),
+    expect(
+      fetchMock.mock.calls.some(([url]) => url.includes("/api/skills")),
+    ).toBe(true),
   );
 
   const searchInput = screen.getByLabelText(/search skills/i);

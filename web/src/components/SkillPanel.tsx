@@ -242,7 +242,6 @@ export function SkillPanel({
           ))}
         </ul>
       )}
-
     </aside>
   );
 }

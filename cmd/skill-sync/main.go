@@ -28,7 +28,7 @@ import (
 // tableSeparatorWidth is the width of the separator line in the summary table.
 const tableSeparatorWidth = 70
 
-func main() { //nolint:cyclop,funlen,gocritic // CLI entry point
+func main() {
 	sourceFlag := flag.String("source", "", "comma-separated provider names (e.g. esco,rome)")
 	forceFlag := flag.Bool("force", false, "re-sync even if recently synced")
 
@@ -44,8 +44,17 @@ func main() { //nolint:cyclop,funlen,gocritic // CLI entry point
 		log.Fatalf("failed to connect to PostgreSQL: %v", err)
 	}
 
-	defer func() { _ = sqlRepo.Close() }()
+	run(sqlRepo, cfg, *sourceFlag, *forceFlag)
+	_ = sqlRepo.Close()
+}
 
+// run performs the actual sync work after the DB connection is established.
+func run( //nolint:cyclop // sync logic
+	sqlRepo *repository.SQLRepository,
+	cfg *config.Config,
+	sourceFlag string,
+	forceFlag bool,
+) {
 	// Run migrations first so the schema is up to date
 	migErr := sqlRepo.RunMigrations("migrations")
 	if migErr != nil {
@@ -59,8 +68,8 @@ func main() { //nolint:cyclop,funlen,gocritic // CLI entry point
 
 	// Filter by --source if given
 	var providers []sync.Provider
-	if *sourceFlag != "" {
-		wanted := strings.Split(*sourceFlag, ",")
+	if sourceFlag != "" {
+		wanted := strings.Split(sourceFlag, ",")
 		for _, p := range allProviders {
 			for _, w := range wanted {
 				if strings.EqualFold(strings.TrimSpace(w), p.Name()) {
@@ -71,14 +80,14 @@ func main() { //nolint:cyclop,funlen,gocritic // CLI entry point
 			}
 		}
 		if len(providers) == 0 {
-			log.Fatalf("no matching providers for --source=%s (available: %s)", *sourceFlag, providerNames(allProviders))
+			log.Fatalf("no matching providers for --source=%s (available: %s)", sourceFlag, providerNames(allProviders))
 		}
 	} else {
 		providers = allProviders
 	}
 
 	skillRepo := repository.NewSkillSQLRepository(sqlRepo.DB())
-	svc := sync.NewSkillSyncService(sync.NewSQLRepoAdapter(skillRepo), providers, *forceFlag)
+	svc := sync.NewSkillSyncService(sync.NewSQLRepoAdapter(skillRepo), providers, forceFlag)
 
 	fmt.Printf("%-10s %-10s %-10s %-10s %-12s %s\n", "SOURCE", "VERSION", "FETCHED", "INSERTED", "DURATION", "STATUS")
 	fmt.Println(strings.Repeat("-", tableSeparatorWidth))

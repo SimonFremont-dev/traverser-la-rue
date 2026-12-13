@@ -4,15 +4,15 @@
 
 ### New package: `internal/sync/`
 
-| File | Purpose |
-|------|---------|
-| `provider.go` | `Provider` interface, `SkillEntry`, `SyncResult` |
-| `esco.go` | ESCO REST API provider — paginated, multi-language, transversal skill mapping |
-| `rome.go` | ROME 4.0 provider — Bearer auth, savoir-être → Soft Skill |
-| `onet.go` | O*NET v2.0 provider — email+key auth |
-| `service.go` | `SkillSyncService` orchestrator — skip-if-recent, error isolation, metadata update |
-| `repo_adapter.go` | Adapts `*SkillSQLRepository` to the `SkillRepo` interface |
-| `factory.go` | `BuildProviders(cfg)` — creates enabled providers from config |
+| File              | Purpose                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `provider.go`     | `Provider` interface, `SkillEntry`, `SyncResult`                                   |
+| `esco.go`         | ESCO REST API provider — paginated, multi-language, transversal skill mapping      |
+| `rome.go`         | ROME 4.0 provider — Bearer auth, savoir-être → Soft Skill                          |
+| `onet.go`         | O*NET v2.0 provider — email+key auth                                               |
+| `service.go`      | `SkillSyncService` orchestrator — skip-if-recent, error isolation, metadata update |
+| `repo_adapter.go` | Adapts `*SkillSQLRepository` to the `SkillRepo` interface                          |
+| `factory.go`      | `BuildProviders(cfg)` — creates enabled providers from config                      |
 
 ### Database
 

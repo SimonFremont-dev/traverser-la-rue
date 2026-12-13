@@ -57,14 +57,15 @@ func (s *SkillSyncService) SyncAll(ctx context.Context) ([]SyncResult, error) {
 		result := s.syncProvider(ctx, provider)
 
 		results = append(results, result)
-		if result.Error != nil {
+		switch {
+		case result.Error != nil:
 			allErrs = append(allErrs, fmt.Errorf("%s: %w", provider.Name(), result.Error))
 			log.Printf("skill sync: %s failed: %v", provider.Name(), result.Error)
-		} else if !result.Skipped {
+		case result.Skipped:
+			log.Printf("skill sync: %s skipped (already synced recently)", provider.Name())
+		default:
 			log.Printf("skill sync: %s v%s — fetched %d, inserted %d in %s",
 				result.Source, result.Version, result.Fetched, result.Inserted, result.Duration)
-		} else {
-			log.Printf("skill sync: %s skipped (already synced recently)", provider.Name())
 		}
 	}
 
@@ -85,7 +86,7 @@ func (s *SkillSyncService) SyncSource(ctx context.Context, name string) (SyncRes
 		}
 	}
 
-	return SyncResult{}, fmt.Errorf("%w: %s", errProviderNotFound, name) //nolint:exhaustruct,exhaustruct_v5 // error case
+	return SyncResult{}, fmt.Errorf("%w: %s", errProviderNotFound, name) //nolint:exhaustruct_v5 // error case
 }
 
 // syncProvider syncs one provider and returns its result.
@@ -136,8 +137,9 @@ func (s *SkillSyncService) syncProvider(ctx context.Context, provider Provider) 
 	result.Inserted = inserted
 
 	// Update sync metadata
-	if err := s.repo.UpdateSourceSyncMetadata(provider.Name(), provider.Version()); err != nil {
-		log.Printf("skill sync: warning: failed to update metadata for %s: %v", provider.Name(), err)
+	metadataErr := s.repo.UpdateSourceSyncMetadata(provider.Name(), provider.Version())
+	if metadataErr != nil {
+		log.Printf("skill sync: warning: failed to update metadata for %s: %v", provider.Name(), metadataErr)
 	}
 
 	result.Duration = time.Since(start)

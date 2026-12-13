@@ -49,9 +49,9 @@ func (a *SQLRepoAdapter) BulkInsertSkillsForSource(
 ) (int, error) {
 	skills := make([]*models.Skill, 0, len(entries))
 	for _, entry := range entries {
-		typeID, err := resolveType(entry.TypeName)
-		if err != nil {
-			return 0, fmt.Errorf("resolve type %q: %w", entry.TypeName, err)
+		typeID, typeErr := resolveType(entry.TypeName)
+		if typeErr != nil {
+			return 0, fmt.Errorf("resolve type %q: %w", entry.TypeName, typeErr)
 		}
 		skills = append(skills, &models.Skill{ //nolint:exhaustruct,exhaustruct_v5 // only insert-relevant fields set
 			SourceID:    sourceID,

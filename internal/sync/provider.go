@@ -1,4 +1,3 @@
-// Package sync provides providers and orchestration for importing skills
 // from official taxonomies (ESCO, ROME 4.0, O*NET) into the PostgreSQL
 // skills dictionary.
 package sync
