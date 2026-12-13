@@ -425,7 +425,10 @@ export default function App() {
         });
       }
       await refresh();
-      showToast(`Skill "${trimmed}" linked to ${target.kind} #${target.item.id}!`, "info");
+      showToast(
+        `Skill "${trimmed}" linked to ${target.kind} #${target.item.id}!`,
+        "info",
+      );
     });
 
   const createProfile = () =>

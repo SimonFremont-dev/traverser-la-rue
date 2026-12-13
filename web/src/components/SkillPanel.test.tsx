@@ -258,13 +258,17 @@ test("removing a custom skill passes source=custom to the unlink API", async () 
   const fetchMock = vi.fn().mockImplementation((url: string) => {
     if (url === "/api/skills") {
       return Promise.resolve({
-        ok: true, status: 200, statusText: "OK",
+        ok: true,
+        status: 200,
+        statusText: "OK",
         json: async () => ({ skills: [] }),
         text: async () => "{}",
       });
     }
     return Promise.resolve({
-      ok: true, status: 204, statusText: "No Content",
+      ok: true,
+      status: 204,
+      statusText: "No Content",
       json: async () => ({}),
       text: async () => "",
     });
@@ -274,13 +278,21 @@ test("removing a custom skill passes source=custom to the unlink API", async () 
   const selected: SelectedItem = {
     kind: "experience",
     item: {
-      id: 10, profile_id: 1, position: "Dev", company: "Acme",
+      id: 10,
+      profile_id: 1,
+      position: "Dev",
+      company: "Acme",
       include_in_export: true,
       skills: [{ id: 200, name: "Kafka", source: "custom" }],
     } as Experience,
   };
   render(
-    <SkillPanel profileId={1} selected={selected} onClose={() => {}} onChanged={() => {}} />,
+    <SkillPanel
+      profileId={1}
+      selected={selected}
+      onClose={() => {}}
+      onChanged={() => {}}
+    />,
   );
   const removeBtn = await screen.findByRole("button", { name: /remove/i });
   fireEvent.click(removeBtn);

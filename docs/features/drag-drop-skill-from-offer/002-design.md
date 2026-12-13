@@ -17,16 +17,19 @@ JobOfferPanel tag (draggable)
 ### Component changes
 
 **JobOfferPanel.tsx**
+
 - Add `draggable` attribute to skill tag buttons (except deactivated ones)
 - Add `onDragStart` handler that sets `e.dataTransfer.setData("text/plain", keyword)`
   and `e.dataTransfer.effectAllowed = "copy"`
 
 **MainPanel.tsx**
+
 - `ItemCard` gets new optional prop `onDropSkill?: (skillName: string, target: SelectedItem) => void`
 - Add `onDragOver` (preventDefault to allow drop) and `onDrop` on the item-card div
 - Add `dragOver` state for visual highlight
 
 **App.tsx**
+
 - New handler `onDropSkill(skillName, target)` that calls the appropriate
   `api.link*Skill` then `refresh()` and shows a toast
 - Pass `onDropSkill` down to `MainPanel` -> `ItemCard`

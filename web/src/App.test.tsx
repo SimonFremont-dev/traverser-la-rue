@@ -211,8 +211,14 @@ test("dropping a skill not in the dictionary creates a custom skill and links it
               custom_skills: [{ id: 200, profile_id: 1, name: "Kafka" }],
             }
           : baseProfile;
-      } else if (url === "/api/profiles/1/experiences/10/skills" && method === "POST") {
-        const body = JSON.parse(init?.body as string) as Record<string, unknown>;
+      } else if (
+        url === "/api/profiles/1/experiences/10/skills" &&
+        method === "POST"
+      ) {
+        const body = JSON.parse(init?.body as string) as Record<
+          string,
+          unknown
+        >;
         if (body.skill_name === "Kafka" && !body.custom_skill_id) {
           // Simulate dictionary miss
           return Promise.resolve({
@@ -220,7 +226,8 @@ test("dropping a skill not in the dictionary creates a custom skill and links it
             status: 400,
             statusText: "Bad Request",
             json: async () => ({}),
-            text: async () => "failed to resolve skill ID: skill not found in dictionary: Kafka",
+            text: async () =>
+              "failed to resolve skill ID: skill not found in dictionary: Kafka",
           });
         }
         if (body.custom_skill_id === 200) {
@@ -242,7 +249,9 @@ test("dropping a skill not in the dictionary creates a custom skill and links it
   );
 
   const { container } = render(<App />);
-  const card = (await screen.findByText("Backend Dev")).closest(".item-card") as HTMLElement;
+  const card = (await screen.findByText("Backend Dev")).closest(
+    ".item-card",
+  ) as HTMLElement;
   const dataTransfer = {
     getData: vi.fn().mockReturnValue("Kafka"),
     dropEffect: "",
@@ -312,15 +321,22 @@ test("dropping a skill that already exists as a custom skill reuses its ID and l
           json: async () => ({}),
           text: async () => "skill already exists",
         });
-      } else if (url === "/api/profiles/1/experiences/10/skills" && method === "POST") {
-        const body = JSON.parse(init?.body as string) as Record<string, unknown>;
+      } else if (
+        url === "/api/profiles/1/experiences/10/skills" &&
+        method === "POST"
+      ) {
+        const body = JSON.parse(init?.body as string) as Record<
+          string,
+          unknown
+        >;
         if (body.skill_name === "Kafka" && !body.custom_skill_id) {
           return Promise.resolve({
             ok: false,
             status: 400,
             statusText: "Bad Request",
             json: async () => ({}),
-            text: async () => "failed to resolve skill ID: skill not found in dictionary: Kafka",
+            text: async () =>
+              "failed to resolve skill ID: skill not found in dictionary: Kafka",
           });
         }
         if (body.custom_skill_id === 200) {
@@ -339,7 +355,9 @@ test("dropping a skill that already exists as a custom skill reuses its ID and l
   );
 
   const { container } = render(<App />);
-  const card = (await screen.findByText("Backend Dev")).closest(".item-card") as HTMLElement;
+  const card = (await screen.findByText("Backend Dev")).closest(
+    ".item-card",
+  ) as HTMLElement;
   const dataTransfer = {
     getData: vi.fn().mockReturnValue("Kafka"),
     dropEffect: "",
