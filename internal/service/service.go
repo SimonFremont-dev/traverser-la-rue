@@ -59,6 +59,11 @@ func (s *Service) ExtractAndStandardizeKeywords(text string) ([]models.Standardi
 }
 
 // MatchProfileToKeywords matches a profile against extracted keywords
+const (
+	matchScoreExact   = 100.0
+	matchScorePartial = 80.0
+)
+
 func (s *Service) MatchProfileToKeywords(profileID int, keywords []string) (*models.MatchResponse, error) {
 	// Get profile
 	profile, err := s.repo.GetProfile(profileID)
@@ -70,56 +75,92 @@ func (s *Service) MatchProfileToKeywords(profileID int, keywords []string) (*mod
 	var unmatchedKeywords []string
 	var missingSkills []models.StandardizedSkill
 
-	// Get all custom skills from profile
+	// Index custom skills by lowercased name for exact-match lookup
 	profileCustomSkills := make(map[string]models.CustomSkill)
 	for _, skill := range profile.CustomSkills {
 		profileCustomSkills[strings.ToLower(skill.Name)] = skill
 	}
 
+	// Collect every skill name the profile has (custom, DB, entity-linked)
+	// so keywords can match any of them, not just custom skills.
+	allRefs := profileSkillRefs(profile)
+	skillNames := make(map[string]models.SkillRef, len(allRefs))
+
+	for _, ref := range allRefs {
+		skillNames[strings.ToLower(ref.Name)] = ref
+	}
+
 	// Check each keyword
+
 	for _, kw := range keywords {
 		kwLower := strings.ToLower(kw)
 
-		// Check if keyword matches any profile skill
-		if skill, exists := profileCustomSkills[kwLower]; exists {
+		// Exact match against any profile skill (custom, DB, or entity-linked)
+		if ref, exists := skillNames[kwLower]; exists {
 			matchedSkills = append(matchedSkills, models.MatchedSkill{
-				ProfileSkillID:  skill.ID,
-				SkillType:       "custom",
-				SkillID:         skill.ID,
-				SkillName:       skill.Name,
-				Proficiency:     skill.Proficiency,
-				YearsExperience: skill.YearsExperience,
-				MatchScore:      100.0,
+				ProfileSkillID:  0,
+				Skill:           models.Skill{}, //nolint:exhaustruct,exhaustruct_v5 // zero-value embedded skill
+				SkillType:       ref.Source,
+				SkillID:         ref.ID,
+				SkillName:       ref.Name,
+				Proficiency:     "",
+				YearsExperience: 0,
+				MatchScore:      matchScoreExact,
 				MatchType:       "exact",
 			})
-		} else {
-			// Check if any profile skill contains the keyword
-			found := false
-			for _, skill := range profile.CustomSkills {
-				if strings.Contains(strings.ToLower(skill.Name), kwLower) {
-					matchedSkills = append(matchedSkills, models.MatchedSkill{
-						ProfileSkillID:  skill.ID,
-						SkillType:       "custom",
-						SkillID:         skill.ID,
-						SkillName:       skill.Name,
-						Proficiency:     skill.Proficiency,
-						YearsExperience: skill.YearsExperience,
-						MatchScore:      80.0,
-						MatchType:       "partial",
-					})
-					found = true
-					break
-				}
-			}
-			if !found {
-				unmatchedKeywords = append(unmatchedKeywords, kw)
-				missingSkills = append(missingSkills, models.StandardizedSkill{
-					Keyword:    kw,
-					SkillType:  "unknown",
-					SkillName:  kw,
-					Confidence: 0.0,
+
+			continue
+		}
+
+		// Partial match: keyword contained in a skill name or vice versa
+		found := false
+
+		for _, ref := range allRefs {
+			refLower := strings.ToLower(ref.Name)
+			if strings.Contains(refLower, kwLower) || strings.Contains(kwLower, refLower) {
+				matchedSkills = append(matchedSkills, models.MatchedSkill{
+					ProfileSkillID:  0,
+					Skill:           models.Skill{}, //nolint:exhaustruct,exhaustruct_v5 // zero-value embedded skill
+					SkillType:       ref.Source,
+					SkillID:         ref.ID,
+					SkillName:       ref.Name,
+					Proficiency:     "",
+					YearsExperience: 0,
+					MatchScore:      matchScorePartial,
+					MatchType:       "partial",
 				})
+				found = true
+
+				break
 			}
+		}
+
+		if !found {
+			if customSkill, exists := profileCustomSkills[kwLower]; exists {
+				matchedSkills = append(matchedSkills, models.MatchedSkill{
+					ProfileSkillID:  customSkill.ID,
+					Skill:           models.Skill{}, //nolint:exhaustruct,exhaustruct_v5 // zero-value embedded skill
+					SkillType:       "custom",
+					SkillID:         customSkill.ID,
+					SkillName:       customSkill.Name,
+					Proficiency:     customSkill.Proficiency,
+					YearsExperience: customSkill.YearsExperience,
+					MatchScore:      matchScoreExact,
+					MatchType:       "exact",
+				})
+
+				continue
+			}
+
+			unmatchedKeywords = append(unmatchedKeywords, kw)
+			missingSkills = append(missingSkills, models.StandardizedSkill{
+				Keyword:    kw,
+				Skill:      models.Skill{}, //nolint:exhaustruct,exhaustruct_v5 // zero-value embedded skill
+				SkillID:    0,
+				SkillType:  "unknown",
+				SkillName:  kw,
+				Confidence: 0.0,
+			})
 		}
 	}
 

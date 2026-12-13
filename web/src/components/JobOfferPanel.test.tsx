@@ -7,29 +7,28 @@ import type { MatchResult } from "../types";
 
 const noop = () => {};
 
-test("renders URL input, text area, Load and Match buttons", () => {
+test("renders URL input, text area and Load button", () => {
   render(
     <JobOfferPanel
+      keywords={[]}
       matchResult={null}
       onLoad={noop}
       onFetchUrl={noop}
-      onMatch={noop}
     />,
   );
   expect(screen.getByLabelText(/job offer url/i)).toBeTruthy();
   expect(screen.getByLabelText(/paste job offer text/i)).toBeTruthy();
   expect(screen.getByRole("button", { name: /^load$/i })).toBeTruthy();
-  expect(screen.getByRole("button", { name: /match/i })).toBeTruthy();
 });
 
 test("Load button passes the pasted text to onLoad", () => {
   const onLoad = vi.fn();
   render(
     <JobOfferPanel
+      keywords={[]}
       matchResult={null}
       onLoad={onLoad}
       onFetchUrl={noop}
-      onMatch={noop}
     />,
   );
   fireEvent.change(screen.getByLabelText(/paste job offer text/i), {
@@ -43,10 +42,10 @@ test("Load from URL passes the url and a fill callback to onFetchUrl", () => {
   const onFetchUrl = vi.fn();
   render(
     <JobOfferPanel
+      keywords={[]}
       matchResult={null}
       onLoad={noop}
       onFetchUrl={onFetchUrl}
-      onMatch={noop}
     />,
   );
   fireEvent.change(screen.getByLabelText(/job offer url/i), {
@@ -58,33 +57,33 @@ test("Load from URL passes the url and a fill callback to onFetchUrl", () => {
     expect.any(Function),
   );
 });
-
-test("Match button calls onMatch", () => {
-  const onMatch = vi.fn();
-  render(
-    <JobOfferPanel
-      matchResult={null}
-      onLoad={noop}
-      onFetchUrl={noop}
-      onMatch={onMatch}
-    />,
-  );
-  fireEvent.click(screen.getByRole("button", { name: /match/i }));
-  expect(onMatch).toHaveBeenCalledTimes(1);
-});
-
-test("shows matched and unmatched keywords when matchResult is set", () => {
+test("shows all detected skills as colored tags when keywords and matchResult are set", () => {
   const matchResult: MatchResult = { matched: ["Go"], unmatched: ["COBOL"] };
   render(
     <JobOfferPanel
+      keywords={["Go", "COBOL"]}
       matchResult={matchResult}
       onLoad={noop}
       onFetchUrl={noop}
-      onMatch={noop}
     />,
   );
-  expect(screen.getByText(/^matched \(1\)/i)).toBeTruthy();
-  expect(screen.getByText(/^unmatched \(1\)/i)).toBeTruthy();
-  expect(screen.getByText("Go")).toBeTruthy();
-  expect(screen.getByText("COBOL")).toBeTruthy();
+  expect(screen.getByText(/detected skills \(2\)/i)).toBeTruthy();
+  const goTag = screen.getByText("Go");
+  const cobolTag = screen.getByText("COBOL");
+  expect(goTag.className).toContain("tag-matched");
+  expect(cobolTag.className).toContain("tag-unmatched");
+});
+
+test("all detected skills show as unmatched when matchResult is null", () => {
+  render(
+    <JobOfferPanel
+      keywords={["Go", "Docker"]}
+      matchResult={null}
+      onLoad={noop}
+      onFetchUrl={noop}
+    />,
+  );
+  expect(screen.getByText(/detected skills \(2\)/i)).toBeTruthy();
+  expect(screen.getByText("Go").className).toContain("tag-unmatched");
+  expect(screen.getByText("Docker").className).toContain("tag-unmatched");
 });

@@ -2,15 +2,15 @@ import { useState } from "react";
 import type { MatchResult } from "../types";
 
 export function JobOfferPanel({
+  keywords,
   matchResult,
   onLoad,
   onFetchUrl,
-  onMatch,
 }: {
+  keywords: string[];
   matchResult: MatchResult | null;
   onLoad: (text: string) => void;
   onFetchUrl: (url: string, fillText: (text: string) => void) => void;
-  onMatch: () => void;
 }) {
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
@@ -54,40 +54,27 @@ export function JobOfferPanel({
         <button onClick={() => onLoad(text.trim())} className="btn btn-success">
           Load
         </button>
-        <button onClick={onMatch} className="btn btn-primary">
-          Match
-        </button>
       </div>
 
-      {matchResult && (
+      {keywords.length > 0 && (
         <div className="match-results">
-          <h3 className="matched-title">
-            Matched ({matchResult.matched.length}):
-          </h3>
+          <h3>Detected Skills ({keywords.length}):</h3>
           <div className="tag-container">
-            {matchResult.matched.length === 0 ? (
-              <p className="empty-note">No matched keywords</p>
-            ) : (
-              matchResult.matched.map((keyword) => (
-                <span key={keyword} className="tag tag-matched">
+            {keywords.map((keyword) => {
+              const isMatched =
+                matchResult !== null &&
+                matchResult.matched.some(
+                  (m) => m.toLowerCase() === keyword.toLowerCase(),
+                );
+              return (
+                <span
+                  key={keyword}
+                  className={`tag ${isMatched ? "tag-matched" : "tag-unmatched"}`}
+                >
                   {keyword}
                 </span>
-              ))
-            )}
-          </div>
-          <h3 className="unmatched-title">
-            Unmatched ({matchResult.unmatched.length}):
-          </h3>
-          <div className="tag-container">
-            {matchResult.unmatched.length === 0 ? (
-              <p className="empty-note">All keywords matched</p>
-            ) : (
-              matchResult.unmatched.map((keyword) => (
-                <span key={keyword} className="tag tag-unmatched">
-                  {keyword}
-                </span>
-              ))
-            )}
+              );
+            })}
           </div>
         </div>
       )}
