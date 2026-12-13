@@ -93,11 +93,29 @@ function ItemCard({
   const [editing, setEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState(itemTitle(kind, item));
   const [draftSubtitle, setDraftSubtitle] = useState(itemSubtitle(kind, item));
+  const [draftStartDate, setDraftStartDate] = useState("");
+  const [draftEndDate, setDraftEndDate] = useState("");
+
+  const startEdit = () => {
+    onSelectItem(sel);
+    if (kind === "experience") {
+      const exp = item as Experience;
+      setDraftSubtitle(exp.company);
+      setDraftStartDate(exp.start_date ?? "");
+      setDraftEndDate(exp.end_date ?? "");
+    }
+    setEditing(true);
+  };
 
   const saveEdit = () => {
     const body: UpdateItemRequest =
       kind === "experience"
-        ? { position: draftTitle, company: draftSubtitle }
+        ? {
+            position: draftTitle,
+            company: draftSubtitle,
+            start_date: draftStartDate || undefined,
+            end_date: draftEndDate || undefined,
+          }
         : kind === "education"
           ? { institution: draftTitle, degree: draftSubtitle }
           : { name: draftTitle, url: draftSubtitle };
@@ -125,13 +143,7 @@ function ItemCard({
           <span className="item-subtitle">{itemSubtitle(kind, item)}</span>
         </div>
         <div className="item-card-actions" onClick={(e) => e.stopPropagation()}>
-          <button
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              onSelectItem(sel);
-              setEditing(true);
-            }}
-          >
+          <button className="btn btn-secondary btn-sm" onClick={startEdit}>
             Edit
           </button>
           <button
@@ -171,6 +183,28 @@ function ItemCard({
             value={draftSubtitle}
             onChange={(e) => setDraftSubtitle(e.target.value)}
           />
+          {kind === "experience" && (
+            <div className="inline-actions">
+              <div className="input-group" style={{ flex: 1, marginBottom: 0 }}>
+                <label htmlFor={`edit-start-${item.id}`}>Start date:</label>
+                <input
+                  id={`edit-start-${item.id}`}
+                  type="date"
+                  value={draftStartDate}
+                  onChange={(e) => setDraftStartDate(e.target.value)}
+                />
+              </div>
+              <div className="input-group" style={{ flex: 1, marginBottom: 0 }}>
+                <label htmlFor={`edit-end-${item.id}`}>End date:</label>
+                <input
+                  id={`edit-end-${item.id}`}
+                  type="date"
+                  value={draftEndDate}
+                  onChange={(e) => setDraftEndDate(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
           <div className="btn-group">
             <button className="btn btn-success btn-sm" onClick={saveEdit}>
               Save
