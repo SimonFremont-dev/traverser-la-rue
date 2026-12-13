@@ -127,3 +127,56 @@ func TestExtractTechnicalKeywordsCaseInsensitive(t *testing.T) {
 		}
 	}
 }
+
+func TestExtractTechnicalKeywordsCppNotC(t *testing.T) {
+	e := NewExtractor(map[string][]string{})
+	skills := []string{"C", "C++", "C#", "Go"}
+	// Offer mentions C++ — should detect "C++", NOT "C"
+	kws := e.ExtractTechnicalKeywords("We need a C++ developer with Go experience", skills)
+	found := map[string]bool{}
+	for _, kw := range kws {
+		found[kw] = true
+	}
+	if !found["C++"] {
+		t.Errorf("expected C++ in extracted keywords, got %v", kws)
+	}
+	if found["C"] {
+		t.Errorf("C should NOT be detected when offer says C++, got %v", kws)
+	}
+	if !found["Go"] {
+		t.Errorf("expected Go in extracted keywords, got %v", kws)
+	}
+}
+
+func TestExtractTechnicalKeywordsCNotCpp(t *testing.T) {
+	e := NewExtractor(map[string][]string{})
+	skills := []string{"C", "C++", "C#"}
+	// Offer mentions plain C — should detect "C", NOT "C++"
+	kws := e.ExtractTechnicalKeywords("We need a C developer", skills)
+	found := map[string]bool{}
+	for _, kw := range kws {
+		found[kw] = true
+	}
+	if !found["C"] {
+		t.Errorf("expected C in extracted keywords, got %v", kws)
+	}
+	if found["C++"] {
+		t.Errorf("C++ should NOT be detected when offer says C, got %v", kws)
+	}
+}
+
+func TestExtractTechnicalKeywordsCSharp(t *testing.T) {
+	e := NewExtractor(map[string][]string{})
+	skills := []string{"C", "C++", "C#"}
+	kws := e.ExtractTechnicalKeywords("We need a C# developer", skills)
+	found := map[string]bool{}
+	for _, kw := range kws {
+		found[kw] = true
+	}
+	if !found["C#"] {
+		t.Errorf("expected C# in extracted keywords, got %v", kws)
+	}
+	if found["C"] || found["C++"] {
+		t.Errorf("neither C nor C++ should be detected when offer says C#, got %v", kws)
+	}
+}

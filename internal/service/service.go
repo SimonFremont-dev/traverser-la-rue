@@ -33,10 +33,17 @@ func NewService(repo *repository.SQLiteRepository, sqlRepo *repository.SQLReposi
 	}
 }
 
-// ExtractKeywords extracts keywords from text
+// ExtractKeywords extracts keywords from text. When profileID is > 0, the
+// profile's custom skill names are merged with the dictionary skill names so
+// custom skills are also detected in the text.
+func (s *Service) ExtractKeywords(text string, profileID int) ([]string, error) {
+	skillNames := s.dbSkillNames()
+	if profileID > 0 {
+		skillNames = append(skillNames, s.customSkillNames(profileID)...)
+	}
 
-func (s *Service) ExtractKeywords(text string) ([]string, error) {
-	keywords := s.extractor.ExtractTechnicalKeywords(text, s.dbSkillNames())
+	keywords := s.extractor.ExtractTechnicalKeywords(text, skillNames)
+
 	return keywords, nil
 }
 
@@ -76,14 +83,7 @@ func (s *Service) MatchProfileToKeywords(profileID int, keywords []string) (*mod
 	var unmatchedKeywords []string
 	var missingSkills []models.StandardizedSkill
 
-	// Index custom skills by lowercased name for exact-match lookup
-	profileCustomSkills := make(map[string]models.CustomSkill)
-	for _, skill := range profile.CustomSkills {
-		profileCustomSkills[strings.ToLower(skill.Name)] = skill
-	}
-
-	// Collect every skill name the profile has (custom, DB, entity-linked)
-	// so keywords can match any of them, not just custom skills.
+	// Only skills linked to an experience, education or project are matchable.
 	allRefs := profileSkillRefs(profile)
 	skillNames := make(map[string]models.SkillRef, len(allRefs))
 
@@ -137,22 +137,6 @@ func (s *Service) MatchProfileToKeywords(profileID int, keywords []string) (*mod
 		}
 
 		if !found {
-			if customSkill, exists := profileCustomSkills[kwLower]; exists {
-				matchedSkills = append(matchedSkills, models.MatchedSkill{
-					ProfileSkillID:  customSkill.ID,
-					Skill:           models.Skill{}, //nolint:exhaustruct,exhaustruct_v5 // zero-value embedded skill
-					SkillType:       "custom",
-					SkillID:         customSkill.ID,
-					SkillName:       customSkill.Name,
-					Proficiency:     customSkill.Proficiency,
-					YearsExperience: customSkill.YearsExperience,
-					MatchScore:      matchScoreExact,
-					MatchType:       "exact",
-				})
-
-				continue
-			}
-
 			unmatchedKeywords = append(unmatchedKeywords, kw)
 			missingSkills = append(missingSkills, models.StandardizedSkill{
 				Keyword:    kw,
@@ -201,19 +185,11 @@ func commonSkills(profile *models.Profile, keywords []string) []models.SkillRef 
 	return result
 }
 
-// profileSkillRefs collects every skill reference of a profile: dictionary
-// skills, custom skills and the skills linked to experiences, education and
-// projects.
+// profileSkillRefs collects only the skills linked to experiences, education
+// and projects. Standalone profile skills and custom skills are NOT included:
+// a skill only counts as "possessed" when it is backed by an entity.
 func profileSkillRefs(profile *models.Profile) []models.SkillRef {
 	var refs []models.SkillRef
-
-	for _, skill := range profile.Skills {
-		refs = append(refs, models.SkillRef{ID: skill.SkillID, Name: skill.SkillName, Source: "db"})
-	}
-
-	for _, skill := range profile.CustomSkills {
-		refs = append(refs, models.SkillRef{ID: skill.ID, Name: skill.Name, Source: "custom"})
-	}
 
 	linked := make([][]models.SkillRef, 0, len(profile.Experience)+len(profile.Education)+len(profile.Projects))
 	for _, exp := range profile.Experience {
@@ -335,6 +311,9 @@ func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatc
 			matchedSkillNames[skill.SkillName] = true
 		}
 		for _, skill := range profile.CustomSkills {
+			if skill.DetectionOnly {
+				continue
+			}
 			if !matchedSkillNames[skill.Name] {
 				proficiency := skill.Proficiency
 				if proficiency == "" {
@@ -596,6 +575,13 @@ func (s *Service) CreateCustomSkill(profileID int, skill *models.CustomSkill) er
 	}
 
 	if exists {
+		// Detection-only skills are idempotent: if the skill already exists in
+		// the dictionary (e.g. added from a previous offer), adding it again
+		// is a no-op — the frontend still re-extracts and re-matches.
+		if skill.DetectionOnly {
+			return nil
+		}
+
 		return errSkillAlreadyExists
 	}
 
@@ -887,4 +873,19 @@ func writeSkillRefs(builder *strings.Builder, skills []models.SkillRef) {
 	}
 
 	fmt.Fprintf(builder, "  Skills: %s\n", strings.Join(names, ", "))
+}
+
+// customSkillNames returns the names of a profile's custom skills.
+func (s *Service) customSkillNames(profileID int) []string {
+	skills, err := s.repo.GetProfileCustomSkills(profileID)
+	if err != nil {
+		return nil
+	}
+
+	names := make([]string, len(skills))
+	for i, skill := range skills {
+		names[i] = skill.Name
+	}
+
+	return names
 }

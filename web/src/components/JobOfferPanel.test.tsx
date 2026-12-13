@@ -6,16 +6,26 @@ import { JobOfferPanel } from "./JobOfferPanel";
 import type { MatchResult } from "../types";
 
 const noop = () => {};
+const emptySet: ReadonlySet<string> = new Set();
+
+function renderPanel(
+  overrides: Partial<Parameters<typeof JobOfferPanel>[0]> = {},
+) {
+  const props = {
+    keywords: [],
+    deactivated: emptySet,
+    matchResult: null,
+    onLoad: noop,
+    onFetchUrl: noop,
+    onDeactivate: noop,
+    onCreateSkill: noop,
+    ...overrides,
+  };
+  return render(<JobOfferPanel {...props} />);
+}
 
 test("renders URL input, text area and Load button", () => {
-  render(
-    <JobOfferPanel
-      keywords={[]}
-      matchResult={null}
-      onLoad={noop}
-      onFetchUrl={noop}
-    />,
-  );
+  renderPanel();
   expect(screen.getByLabelText(/job offer url/i)).toBeTruthy();
   expect(screen.getByLabelText(/paste job offer text/i)).toBeTruthy();
   expect(screen.getByRole("button", { name: /^load$/i })).toBeTruthy();
@@ -23,14 +33,7 @@ test("renders URL input, text area and Load button", () => {
 
 test("Load button passes the pasted text to onLoad", () => {
   const onLoad = vi.fn();
-  render(
-    <JobOfferPanel
-      keywords={[]}
-      matchResult={null}
-      onLoad={onLoad}
-      onFetchUrl={noop}
-    />,
-  );
+  renderPanel({ onLoad });
   fireEvent.change(screen.getByLabelText(/paste job offer text/i), {
     target: { value: "We need a Go developer" },
   });
@@ -40,14 +43,7 @@ test("Load button passes the pasted text to onLoad", () => {
 
 test("Load from URL passes the url and a fill callback to onFetchUrl", () => {
   const onFetchUrl = vi.fn();
-  render(
-    <JobOfferPanel
-      keywords={[]}
-      matchResult={null}
-      onLoad={noop}
-      onFetchUrl={onFetchUrl}
-    />,
-  );
+  renderPanel({ onFetchUrl });
   fireEvent.change(screen.getByLabelText(/job offer url/i), {
     target: { value: "https://example.com/job" },
   });
@@ -57,16 +53,10 @@ test("Load from URL passes the url and a fill callback to onFetchUrl", () => {
     expect.any(Function),
   );
 });
+
 test("shows all detected skills as colored tags when keywords and matchResult are set", () => {
   const matchResult: MatchResult = { matched: ["Go"], unmatched: ["COBOL"] };
-  render(
-    <JobOfferPanel
-      keywords={["Go", "COBOL"]}
-      matchResult={matchResult}
-      onLoad={noop}
-      onFetchUrl={noop}
-    />,
-  );
+  renderPanel({ keywords: ["Go", "COBOL"], matchResult });
   expect(screen.getByText(/detected skills \(2\)/i)).toBeTruthy();
   const goTag = screen.getByText("Go");
   const cobolTag = screen.getByText("COBOL");
@@ -75,15 +65,65 @@ test("shows all detected skills as colored tags when keywords and matchResult ar
 });
 
 test("all detected skills show as unmatched when matchResult is null", () => {
-  render(
-    <JobOfferPanel
-      keywords={["Go", "Docker"]}
-      matchResult={null}
-      onLoad={noop}
-      onFetchUrl={noop}
-    />,
-  );
+  renderPanel({ keywords: ["Go", "Docker"] });
   expect(screen.getByText(/detected skills \(2\)/i)).toBeTruthy();
   expect(screen.getByText("Go").className).toContain("tag-unmatched");
   expect(screen.getByText("Docker").className).toContain("tag-unmatched");
+});
+
+test("clicking a detected skill tag calls onDeactivate", () => {
+  const onDeactivate = vi.fn();
+  renderPanel({ keywords: ["Go", "Docker"], onDeactivate });
+  fireEvent.click(screen.getByText("Go"));
+  expect(onDeactivate).toHaveBeenCalledWith("Go");
+});
+
+test("deactivated skills show with tag-deactivated (grey) class", () => {
+  const deactivated: ReadonlySet<string> = new Set(["go"]);
+  const matchResult: MatchResult = { matched: ["Go"], unmatched: ["Docker"] };
+  renderPanel({ keywords: ["Go", "Docker"], deactivated, matchResult });
+  const goTag = screen.getByText("Go");
+  expect(goTag.className).toContain("tag-deactivated");
+  expect(goTag.className).not.toContain("tag-matched");
+  const dockerTag = screen.getByText("Docker");
+  expect(dockerTag.className).toContain("tag-unmatched");
+  expect(dockerTag.className).not.toContain("tag-deactivated");
+});
+
+test("selecting text in the offer shows a confirmation modal", () => {
+  renderPanel();
+  // Simulate window.getSelection returning text
+  const originalGetSelection = window.getSelection;
+  window.getSelection = () =>
+    ({ toString: () => "Kubernetes" }) as unknown as Selection;
+  fireEvent.mouseUp(screen.getByLabelText(/paste job offer text/i));
+  window.getSelection = originalGetSelection;
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  expect(screen.getByText(/add skill/i)).toBeTruthy();
+  expect(screen.getByText(/kubernetes/i)).toBeTruthy();
+});
+
+test("confirming the modal calls onCreateSkill with the selected text", () => {
+  const onCreateSkill = vi.fn();
+  renderPanel({ onCreateSkill });
+  const originalGetSelection = window.getSelection;
+  window.getSelection = () =>
+    ({ toString: () => "Terraform" }) as unknown as Selection;
+  fireEvent.mouseUp(screen.getByLabelText(/paste job offer text/i));
+  window.getSelection = originalGetSelection;
+  fireEvent.click(screen.getByRole("button", { name: /yes, add it/i }));
+  expect(onCreateSkill).toHaveBeenCalledWith("Terraform");
+});
+
+test("cancelling the modal does not call onCreateSkill", () => {
+  const onCreateSkill = vi.fn();
+  renderPanel({ onCreateSkill });
+  const originalGetSelection = window.getSelection;
+  window.getSelection = () =>
+    ({ toString: () => "Terraform" }) as unknown as Selection;
+  fireEvent.mouseUp(screen.getByLabelText(/paste job offer text/i));
+  window.getSelection = originalGetSelection;
+  fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+  expect(onCreateSkill).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

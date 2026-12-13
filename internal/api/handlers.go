@@ -350,7 +350,7 @@ func (h *Handlers) extractKeywords(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	keywords, err := h.service.ExtractKeywords(req.Text)
+	keywords, err := h.service.ExtractKeywords(req.Text, req.ProfileID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

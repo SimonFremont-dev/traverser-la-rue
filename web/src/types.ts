@@ -152,6 +152,7 @@ export interface LinkSkillRequest {
 
 export interface CreateCustomSkillRequest {
   name: string;
+  detection_only?: boolean;
 }
 
 export interface MatchRequest {

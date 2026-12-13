@@ -322,6 +322,14 @@ func TestMatchReturnsDTO(t *testing.T) {
 	r, svc := newTestRouter(t)
 	profile := seedProfile(t, svc)
 
+	// Link Go to an experience so it is entity-backed and matchable
+	full, _ := svc.GetProfile(profile.ID)
+	expID := full.Experience[0].ID
+	goSkill := full.CustomSkills[0]
+	if err := svc.LinkEntitySkill("experience", expID, models.SkillRef{ID: goSkill.ID, Name: goSkill.Name, Source: "custom"}); err != nil {
+		t.Fatalf("LinkEntitySkill failed: %v", err)
+	}
+
 	rec := doRequest(t, r, "POST", "/api/match", models.MatchRequest{
 		ProfileID: profile.ID,
 		Keywords:  []string{"go", "rust"},
@@ -391,5 +399,133 @@ func TestSkillsSearchEndpoint(t *testing.T) {
 	// No PostgreSQL in tests: empty result but valid shape
 	if resp.Skills == nil {
 		t.Error("expected skills to be a non-nil array")
+	}
+}
+
+func TestExtractKeywordsWithProfileID(t *testing.T) {
+	r, svc := newTestRouter(t)
+	profile := seedProfile(t, svc)
+
+	// seedProfile adds custom skill "Go". Without profile_id, extraction
+	// against an empty DB dictionary yields nothing.
+	rec := doRequest(t, r, "POST", "/api/extract-keywords", map[string]any{
+		"text": "I use Go every day",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/extract-keywords: got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp models.KeywordExtractionResponse
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(resp.Keywords) != 0 {
+		t.Errorf("expected no keywords without profile_id, got %v", resp.Keywords)
+	}
+
+	// With profile_id, the custom skill "Go" should be detected.
+	rec = doRequest(t, r, "POST", "/api/extract-keywords", map[string]any{
+		"text":       "I use Go every day",
+		"profile_id": profile.ID,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/extract-keywords with profile_id: got %d: %s", rec.Code, rec.Body.String())
+	}
+	resp = models.KeywordExtractionResponse{}
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	found := false
+	for _, kw := range resp.Keywords {
+		if kw == "Go" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected Go in extracted keywords with profile_id, got %v", resp.Keywords)
+	}
+}
+
+func TestCreateCustomSkillThenExtractAndMatch(t *testing.T) {
+	r, svc := newTestRouter(t)
+	profile := seedProfile(t, svc)
+
+	// Link Go to an experience so it is entity-backed and matchable
+	full, _ := svc.GetProfile(profile.ID)
+	expID := full.Experience[0].ID
+	goSkill := full.CustomSkills[0]
+	if err := svc.LinkEntitySkill("experience", expID, models.SkillRef{ID: goSkill.ID, Name: goSkill.Name, Source: "custom"}); err != nil {
+		t.Fatalf("LinkEntitySkill failed: %v", err)
+	}
+
+	// Step 1: create a new detection-only custom skill "Terraform" via the API
+	// (as if added from offer text selection — detected but not matched)
+	rec := doRequest(t, r, "POST", fmt.Sprintf("/api/profiles/%d/custom-skills", profile.ID), map[string]any{
+		"name":           "Terraform",
+		"detection_only": true,
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST custom-skills: got %d: %s", rec.Code, rec.Body.String())
+	}
+	var created models.CustomSkill
+	if err := json.NewDecoder(rec.Body).Decode(&created); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if created.Name != "Terraform" {
+		t.Errorf("expected Terraform, got %q", created.Name)
+	}
+
+	// Step 2: re-extract keywords with profile_id — Terraform should now be detected
+	rec = doRequest(t, r, "POST", "/api/extract-keywords", map[string]any{
+		"text":       "We use Terraform and Go for infra",
+		"profile_id": profile.ID,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST extract-keywords: got %d: %s", rec.Code, rec.Body.String())
+	}
+	var extractResp models.KeywordExtractionResponse
+	if err := json.NewDecoder(rec.Body).Decode(&extractResp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	kwSet := map[string]bool{}
+	for _, kw := range extractResp.Keywords {
+		kwSet[kw] = true
+	}
+	if !kwSet["Terraform"] {
+		t.Errorf("expected Terraform in extracted keywords, got %v", extractResp.Keywords)
+	}
+	if !kwSet["Go"] {
+		t.Errorf("expected Go in extracted keywords, got %v", extractResp.Keywords)
+	}
+
+	// Step 3: match the extracted keywords against the profile — both should match
+	rec = doRequest(t, r, "POST", "/api/match", map[string]any{
+		"profile_id": profile.ID,
+		"keywords":   extractResp.Keywords,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/match: got %d: %s", rec.Code, rec.Body.String())
+	}
+	var matchResp models.MatchResultDTO
+	if err := json.NewDecoder(rec.Body).Decode(&matchResp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	matchedSet := map[string]bool{}
+	for _, m := range matchResp.Matched {
+		matchedSet[m] = true
+	}
+	// Go is a real profile skill (seedProfile) → should match
+	if !matchedSet["Go"] {
+		t.Errorf("expected Go matched, got %v", matchResp.Matched)
+	}
+	// Terraform is detection-only → should NOT match even though it was extracted
+	if matchedSet["Terraform"] {
+		t.Errorf("Terraform is detection-only and should NOT be matched, got %v", matchResp.Matched)
+	}
+	unmatchedSet := map[string]bool{}
+	for _, u := range matchResp.Unmatched {
+		unmatchedSet[u] = true
+	}
+	if !unmatchedSet["Terraform"] {
+		t.Errorf("expected Terraform in unmatched, got %v", matchResp.Unmatched)
 	}
 }

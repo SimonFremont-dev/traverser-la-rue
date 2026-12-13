@@ -37,6 +37,9 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [selected, setSelected] = useState<SelectedItem | null>(null);
   const [keywords, setKeywords] = useState<string[]>([]);
+  const [deactivatedKeywords, setDeactivatedKeywords] = useState<
+    ReadonlySet<string>
+  >(new Set());
   const [matchResult, setMatchResult] = useState<MatchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("Processing...");
@@ -89,14 +92,25 @@ export default function App() {
   }, []);
 
   const runMatch = useCallback(
-    async (kws: string[], profileId: number) => {
-      if (kws.length === 0) {
+    async (
+      kws: string[],
+      profileId: number,
+      deactivated?: ReadonlySet<string>,
+    ) => {
+      const active = deactivated
+        ? kws.filter((k) => !deactivated.has(k.toLowerCase()))
+        : kws;
+      if (active.length === 0) {
+        setMatchResult({ matched: [], unmatched: [] });
         return;
       }
-      const result = await api.match({ profile_id: profileId, keywords: kws });
+      const result = await api.match({
+        profile_id: profileId,
+        keywords: active,
+      });
       setMatchResult(result);
       showToast(
-        `Matched ${result.matched.length} of ${kws.length} keywords!`,
+        `Matched ${result.matched.length} of ${active.length} keywords!`,
         "info",
       );
     },
@@ -126,8 +140,9 @@ export default function App() {
     });
     // Auto re-match when skills change and a job offer is loaded
     if (keywords.length > 0) {
-      await runMatch(keywords, next.id);
+      await runMatch(keywords, next.id, deactivatedKeywords);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile, keywords, runMatch]);
 
   const onProfileFieldChange = (
@@ -270,17 +285,76 @@ export default function App() {
       if (!text) {
         throw new Error("Please provide job offer text");
       }
-      const extracted = await api.extractKeywords(text);
+      const extracted = await api.extractKeywords(text, profile?.id);
       if (extracted.length === 0) {
         throw new Error(
           "No keywords were extracted from the text. Please try a different job description.",
         );
       }
       setKeywords(extracted);
+      setDeactivatedKeywords(new Set());
       setMatchResult(null);
       showToast(`${extracted.length} keywords extracted!`, "info");
       if (profile) {
         await runMatch(extracted, profile.id);
+      }
+    });
+
+  const onDeactivateKeyword = useCallback((keyword: string) => {
+    setDeactivatedKeywords((prev) => {
+      const next = new Set(prev);
+      const key = keyword.toLowerCase();
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }, []);
+
+  // Re-match whenever deactivated set changes
+  useEffect(() => {
+    if (profile && keywords.length > 0) {
+      void runMatch(keywords, profile.id, deactivatedKeywords);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deactivatedKeywords]);
+
+  const onCreateSkillFromOffer = (name: string) =>
+    void run("Adding skill to database...", async () => {
+      if (!profile) {
+        throw new Error("Please create a profile first");
+      }
+      const trimmed = name.trim();
+      if (!trimmed) {
+        return;
+      }
+      try {
+        await api.createCustomSkill(profile.id, {
+          name: trimmed,
+          detection_only: true,
+        });
+        showToast(`Skill "${trimmed}" added to your database!`, "info");
+      } catch {
+        // Skill may already exist in the dictionary — that's fine,
+        // we still re-extract and re-match below.
+        showToast(`Skill "${trimmed}" is already in your database.`, "info");
+      }
+      await refresh();
+      // Re-extract keywords now that the custom skill is in the DB,
+      // then re-match so the new skill shows as detected/matched.
+      const textarea = document.getElementById(
+        "offer-text",
+      ) as HTMLTextAreaElement | null;
+      const offerText = textarea?.value.trim() ?? "";
+      if (offerText) {
+        const reExtracted = await api.extractKeywords(offerText, profile.id);
+        if (reExtracted.length > 0) {
+          setKeywords(reExtracted);
+          setDeactivatedKeywords(new Set());
+          await runMatch(reExtracted, profile.id);
+        }
       }
     });
 
@@ -332,9 +406,12 @@ export default function App() {
         <div className="app-layout">
           <JobOfferPanel
             keywords={keywords}
+            deactivated={deactivatedKeywords}
             matchResult={matchResult}
             onLoad={onLoadOffer}
             onFetchUrl={onFetchUrl}
+            onDeactivate={onDeactivateKeyword}
+            onCreateSkill={onCreateSkillFromOffer}
           />
 
           {profile ? (

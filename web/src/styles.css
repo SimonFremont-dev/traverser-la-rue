@@ -618,6 +618,19 @@ footer {
   color: var(--color-danger-dark);
 }
 
+.tag-deactivated {
+  background-color: #e5e7eb;
+  color: #6b7280;
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+button.tag {
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
 /* ---- add forms ---- */
 
 .add-forms {
