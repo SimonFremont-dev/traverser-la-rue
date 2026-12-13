@@ -127,3 +127,30 @@ test("cancelling the modal does not call onCreateSkill", () => {
   expect(onCreateSkill).not.toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+test("skill tags are draggable when not deactivated", () => {
+  renderPanel({ keywords: ["Go", "Docker"] });
+  const goTag = screen.getByText("Go");
+  expect(goTag).toHaveProperty("draggable", true);
+});
+
+test("deactivated skill tags are not draggable", () => {
+  const deactivated: ReadonlySet<string> = new Set(["go"]);
+  renderPanel({ keywords: ["Go", "Docker"], deactivated });
+  const goTag = screen.getByText("Go");
+  expect(goTag).toHaveProperty("draggable", false);
+  const dockerTag = screen.getByText("Docker");
+  expect(dockerTag).toHaveProperty("draggable", true);
+});
+
+test("drag start sets the skill name in dataTransfer", () => {
+  renderPanel({ keywords: ["Go"] });
+  const goTag = screen.getByText("Go");
+  const dataTransfer = {
+    setData: vi.fn(),
+    effectAllowed: "",
+  };
+  fireEvent.dragStart(goTag, { dataTransfer });
+  expect(dataTransfer.setData).toHaveBeenCalledWith("text/plain", "Go");
+  expect(dataTransfer.effectAllowed).toBe("copy");
+});

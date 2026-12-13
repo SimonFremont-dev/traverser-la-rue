@@ -27,6 +27,7 @@ interface MainPanelProps {
   onToggleInclude: (selected: SelectedItem, include: boolean) => void;
   onSave: () => void;
   onExport: () => void;
+  onDropSkill?: (skillName: string, target: SelectedItem) => void;
 }
 
 function itemTitle(kind: EntityKind, item: EntityItem): string {
@@ -77,6 +78,7 @@ function ItemCard({
   onDeleteItem,
   onToggleInclude,
   onUpdateItem,
+  onDropSkill,
 }: {
   kind: EntityKind;
   item: EntityItem;
@@ -86,10 +88,12 @@ function ItemCard({
   onDeleteItem: (selected: SelectedItem) => void;
   onToggleInclude: (selected: SelectedItem, include: boolean) => void;
   onUpdateItem: (selected: SelectedItem, body: UpdateItemRequest) => void;
+  onDropSkill?: (skillName: string, target: SelectedItem) => void;
 }) {
   const sel: SelectedItem = { kind, item };
   const isSelected =
     selected !== null && selected.kind === kind && selected.item.id === item.id;
+  const [dragOver, setDragOver] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState(itemTitle(kind, item));
   const [draftSubtitle, setDraftSubtitle] = useState(itemSubtitle(kind, item));
@@ -125,8 +129,24 @@ function ItemCard({
 
   return (
     <div
-      className={`item-card${isSelected ? " selected" : ""}`}
+      className={`item-card${isSelected ? " selected" : ""}${dragOver ? " drag-over" : ""}`}
       onClick={() => onSelectItem(sel)}
+      onDragOver={(e) => {
+        if (onDropSkill) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          setDragOver(true);
+        }
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        const skillName = e.dataTransfer.getData("text/plain");
+        if (skillName && onDropSkill) {
+          onDropSkill(skillName, sel);
+        }
+      }}
     >
       <div className="item-card-header">
         {matchResult && (
@@ -434,6 +454,7 @@ export function MainPanel({
   onToggleInclude,
   onSave,
   onExport,
+  onDropSkill,
 }: MainPanelProps) {
   const sections: { kind: EntityKind; title: string; items: EntityItem[] }[] = [
     { kind: "experience", title: "Experiences", items: profile.experience },
@@ -506,6 +527,7 @@ export function MainPanel({
                 onDeleteItem={onDeleteItem}
                 onToggleInclude={onToggleInclude}
                 onUpdateItem={onUpdateItem}
+                onDropSkill={onDropSkill}
               />
             ))
           )}

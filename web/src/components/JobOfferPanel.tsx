@@ -111,11 +111,16 @@ export function JobOfferPanel({
                   key={keyword}
                   type="button"
                   className={className}
+                  draggable={!isDeactivated}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("text/plain", keyword);
+                    e.dataTransfer.effectAllowed = "copy";
+                  }}
                   onClick={() => onDeactivate(keyword)}
                   title={
                     isDeactivated
                       ? "Click to reactivate"
-                      : "Click to deactivate"
+                      : "Click to deactivate \u00b7 Drag to a profile item to link"
                   }
                 >
                   {keyword}

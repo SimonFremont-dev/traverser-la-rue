@@ -373,6 +373,36 @@ export default function App() {
       showToast('URL loaded! Click "Load" to extract keywords.', "info");
     });
 
+  const onDropSkill = (skillName: string, target: SelectedItem) =>
+    void run("Linking skill...", async () => {
+      if (!profile) {
+        throw new Error("Please select a profile first");
+      }
+      const trimmed = skillName.trim();
+      if (!trimmed) {
+        return;
+      }
+      switch (target.kind) {
+        case "experience":
+          await api.linkExperienceSkill(profile.id, target.item.id, {
+            skill_name: trimmed,
+          });
+          break;
+        case "education":
+          await api.linkEducationSkill(profile.id, target.item.id, {
+            skill_name: trimmed,
+          });
+          break;
+        case "project":
+          await api.linkProjectSkill(profile.id, target.item.id, {
+            skill_name: trimmed,
+          });
+          break;
+      }
+      await refresh();
+      showToast(`Skill "${trimmed}" linked to ${target.kind} #${target.item.id}!`, "info");
+    });
+
   const createProfile = () =>
     void run("Creating profile...", async () => {
       if (!newName.trim()) {
@@ -427,6 +457,7 @@ export default function App() {
               onToggleInclude={onToggleInclude}
               onSave={onSave}
               onExport={onExport}
+              onDropSkill={onDropSkill}
             />
           ) : (
             <section className="panel main-panel">
