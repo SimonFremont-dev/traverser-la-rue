@@ -32,13 +32,13 @@ security build docker-build k8s-deploy lint-report` (see `make help`-style
   - **Step skills** (user-invocable):
     - `project-spec` — creates `docs/001-project-spec.md` (GLOBAL, one per project, includes git settings)
     - `setup-project` — automatically executes `tools new`/`tools apply` from project spec
-    - `feature-spec` — creates `docs/features/<feature>/001-spec.md` + **git branch** (if git enabled)
+    - `feature-spec` — creates `docs/features/<feature>/001-spec.md` + **git branch + draft PR opened immediately** (if git enabled)
     - `design` — creates technical design
     - `plan` — creates task plan
     - `implement` — implements with TDD
     - `verify` — runs tests and quality gates
     - `commit` — commits to **current branch** (feature branch if git enabled)
-    - `pr` — creates PR from **current branch to main** (if git enabled)
+    - `pr` — updates the PR from **current branch to main** and confirms **all PR checks passed** (if git enabled)
   - **Rule-based skills** (model-only, not user-invocable):
     - `clean-architecture` — references `.rules/clean-architecture.md`
     - `clean-code` — references `.rules/clean-code.md`
@@ -73,9 +73,9 @@ the workflow:
 **When `Git Enabled = yes`:**
 
 - `setup-project` initializes git with `--git` flag
-- `feature-spec` creates a new branch for each feature
-- `commit` commits to the current (feature) branch
-- `pr` pushes the branch and creates a PR to main
+- `feature-spec` creates a new branch for each feature, pushes it, and **opens a draft PR immediately — before any work starts**
+- `commit` commits to the current (feature) branch and pushes, keeping the PR current
+- `pr` updates the existing PR and waits until **all PR checks pass** before the work is finished
 - **All PRs must be reviewed and approved before merging**
 
 **When `Git Enabled = no`:**
@@ -145,13 +145,13 @@ feature development with branches and PRs.
 ### Feature Development Flow (run per feature)
 
 ```
-1. feature-spec     → docs/features/<feature>/001-spec.md + git branch (if enabled)
+1. feature-spec     → docs/features/<feature>/001-spec.md + git branch + **draft PR opened immediately** (if enabled)
 2. design           → docs/features/<feature>/002-design.md
 3. plan             → docs/features/<feature>/tasks/001-*.md, ...
 4. implement        → docs/features/<feature>/004-implementation.md
 5. verify           → docs/features/<feature>/005-verification.md
-6. commit           → docs/features/<feature>/007-commits.md (commits to feature branch)
-7. pr               → docs/features/<feature>/008-pr.md (creates PR to main)
+6. commit           → docs/features/<feature>/007-commits.md (commits to feature branch + pushes)
+7. pr               → docs/features/<feature>/008-pr.md (updates PR + **all PR checks passed**)
 ```
 
 Use `orchestrate` skill to run this flow, which will automatically:
@@ -159,27 +159,29 @@ Use `orchestrate` skill to run this flow, which will automatically:
 - Detect existing `docs/001-project-spec.md`
 - Check git settings
 - Create feature branch if git enabled
-- Commit to feature branch
-- Create PR from feature branch to main
+- **Open a draft PR from the feature branch to main right after branch creation, before any work starts**
+- Commit to feature branch (pushing after each commit so the PR stays current)
+- **Confirm all PR checks passed before finishing**
 
 ### Git Branch Management
 
 When `Git Enabled = yes`:
 
-1. **Branch Creation** (in `feature-spec`):
+1. **Branch Creation + PR** (in `feature-spec`):
    - Reads git settings from `docs/001-project-spec.md`
    - Creates branch: `feat/<feature-name>`, `fix/<feature-name>`, etc.
    - Switches to the new branch
    - Saves previous branch to `.vibe/feature-branches/<feature-name>.branch`
+   - **Pushes the branch and opens a draft PR to main immediately** (before any work starts), recording the PR number in `.vibe/feature-branches/<feature-name>.pr`
 
 2. **Commit** (in `commit`):
    - Commits to the **current branch** (feature branch)
-   - Does NOT push (pushing happens in PR step)
+   - **Pushes after each commit** so the open PR stays current and CI re-runs
 
-3. **PR Creation** (in `pr`):
-   - Pushes feature branch to origin
-   - Creates PR from feature branch to main
-   - Creates PR as **draft** by default
+3. **PR Finalization** (in `pr`):
+   - Updates the existing draft PR from feature branch to main (creates it only if missing)
+   - Marks it ready for review once local gates are green
+   - **Waits until all PR checks pass (`gh pr checks`)** — the work is not finished until they do
    - Writes PR info to `docs/features/<feature>/008-pr.md`
 
 4. **After Merge**:
@@ -241,7 +243,9 @@ In `docs/001-project-spec.md`:
 
 ### PR Requirements
 
-- ✅ All PRs are created as **draft** by default
+- ✅ All PRs are created as **draft** by default, **immediately after branch creation — before any implementation work**
+- ✅ Every commit is pushed so the PR stays current
+- ✅ **All PR checks (`gh pr checks`) must pass before the work is considered finished**
 - ✅ PRs must be **reviewed and approved** before merging
 - ✅ All **CI gates must pass** before merge
 - ✅ PR targets the **main branch** (or custom if specified)
@@ -256,11 +260,15 @@ git branch --show-current
 # Create and switch to new branch
 git checkout -b feat/my-feature
 
-# Push branch to origin
+# Push branch to origin and open a draft PR immediately (before any work starts)
 git push --set-upstream origin feat/my-feature
-
-# Create PR with GitHub CLI
 gh pr create --title "feat: add my feature" --body "..." --base main --head feat/my-feature --draft
+
+# Push after each commit (keeps the PR current, CI re-runs)
+git push
+
+# Confirm all PR checks passed before finishing
+gh pr checks <number>
 
 # Return to previous branch
 git checkout main

@@ -167,18 +167,34 @@ chore/update-dependencies
 ### Creating a New Feature
 
 1. **Create branch**: `git checkout -b feat/user-authentication`
-2. **Make changes**: Implement the feature
-3. **Commit**: `git commit -m "feat(auth): add login endpoint"`
-4. **Push**: `git push --set-upstream origin feat/user-authentication`
-5. **Create PR**: `gh pr create --base main --head feat/user-authentication --draft`
+2. **Push and open a draft PR immediately — before making any changes**, so CI runs on every push from the first commit:
+   ```bash
+   git push --set-upstream origin feat/user-authentication
+   gh pr create --base main --head feat/user-authentication --draft
+   ```
+3. **Make changes**: Implement the feature
+4. **Commit and push after each commit** (keeps the PR current, CI re-runs):
+   ```bash
+   git commit -m "feat(auth): add login endpoint"
+   git push
+   ```
+5. **Before finishing, confirm all PR checks passed**: `gh pr checks <number>` — every check must be green; the work is not finished until they are
 
 ### Creating a Bug Fix
 
 1. **Create branch**: `git checkout -b fix/crash-on-startup`
-2. **Make changes**: Fix the bug
-3. **Commit**: `git commit -m "fix(api): handle null values in response"`
-4. **Push**: `git push --set-upstream origin fix/crash-on-startup`
-5. **Create PR**: `gh pr create --base main --head fix/crash-on-startup --draft`
+2. **Push and open a draft PR immediately — before making any changes**, so CI runs on every push from the first commit:
+   ```bash
+   git push --set-upstream origin fix/crash-on-startup
+   gh pr create --base main --head fix/crash-on-startup --draft
+   ```
+3. **Make changes**: Fix the bug
+4. **Commit and push after each commit** (keeps the PR current, CI re-runs):
+   ```bash
+   git commit -m "fix(api): handle null values in response"
+   git push
+   ```
+5. **Before finishing, confirm all PR checks passed**: `gh pr checks <number>` — every check must be green; the work is not finished until they are
 
 ### After PR Merge
 
@@ -192,6 +208,9 @@ chore/update-dependencies
 ### PR Requirements
 
 - **Draft by default**: All PRs created as draft
+- **Opened early**: The draft PR is opened immediately after branch creation, before any implementation work starts
+- **Kept current**: Every commit is pushed so the PR stays up to date and CI re-runs
+- **Checks green before finishing**: All PR checks (`gh pr checks <number>`) must pass before the work is considered finished
 - **Review required**: Must be reviewed and approved before merging
 - **CI gates**: All CI merge gates must pass
 - **Target branch**: main (or custom if specified in project spec)
@@ -222,8 +241,9 @@ gh pr view <number>
 # List PRs
 gh pr list
 
-# Check PR status
+# Check PR CI checks — all must pass before the work is finished
 gh pr checks <number>
+gh pr checks <number> --watch
 ```
 
 ## Violations to Catch in Review
@@ -232,6 +252,8 @@ gh pr checks <number>
 ❌ Branch name doesn't follow conventional branch format
 ❌ Direct push to main branch
 ❌ PR not created as draft
+❌ PR not opened before implementation work starts
+❌ Work finished with failing or pending PR checks
 ❌ PR without description or commit list
 ❌ Multiple features in one PR
 ❌ PR targets wrong branch
