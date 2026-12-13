@@ -5,6 +5,7 @@ package resume
 import (
 	"archive/zip"
 	"bytes"
+	_ "embed" // for go:embed
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -394,3 +395,11 @@ const htmlTemplate = `<!DOCTYPE html>
 </body>
 </html>
 `
+
+// DefaultTemplateDocx is the embedded default resume template.
+//
+//go:embed assets/default-template.docx
+var DefaultTemplateDocx []byte
+
+// DefaultTemplateName is the display name of the embedded default template.
+const DefaultTemplateName = "Default"

@@ -956,11 +956,21 @@ func sanitizeFilename(name string) string {
 	return out
 }
 
-// ListTemplates returns all uploaded resume templates.
+// ListTemplates returns all uploaded resume templates. When none exist yet,
+// the embedded default template is seeded so it can be selected right away.
 func (s *Service) ListTemplates() ([]models.Template, error) {
 	templates, err := s.repo.ListTemplates()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list templates: %w", err)
+	}
+
+	if len(templates) == 0 {
+		seeded, seedErr := s.seedDefaultTemplate()
+		if seedErr != nil {
+			return nil, seedErr
+		}
+
+		templates = []models.Template{*seeded}
 	}
 
 	return templates, nil
@@ -1391,4 +1401,14 @@ func (s *Service) customSkillNames(profileID int) []string {
 	}
 
 	return names
+}
+
+// seedDefaultTemplate stores the embedded default template on disk and in SQLite.
+func (s *Service) seedDefaultTemplate() (*models.Template, error) {
+	template, err := s.CreateTemplate(resume.DefaultTemplateName, resume.DefaultTemplateDocx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to seed default template: %w", err)
+	}
+
+	return template, nil
 }
