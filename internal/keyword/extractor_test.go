@@ -1,6 +1,7 @@
 package keyword
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -178,5 +179,44 @@ func TestExtractTechnicalKeywordsCSharp(t *testing.T) {
 	}
 	if found["C"] || found["C++"] {
 		t.Errorf("neither C nor C++ should be detected when offer says C#, got %v", kws)
+	}
+}
+
+func TestExtractTechnicalKeywordsMultiWordPhrase(t *testing.T) {
+	e := NewExtractor(map[string][]string{})
+	skills := []string{"Clean Architecture", "Go", "Docker"}
+	text := "We follow Clean Architecture principles and use Go with Docker."
+	kws := e.ExtractTechnicalKeywords(text, skills)
+	for _, want := range []string{"Clean Architecture", "Go", "Docker"} {
+		if !slices.Contains(kws, want) {
+			t.Errorf("expected %q in extracted keywords, got %v", want, kws)
+		}
+	}
+}
+
+func TestExtractTechnicalKeywordsMultiWordNotSubstring(t *testing.T) {
+	e := NewExtractor(map[string][]string{})
+	skills := []string{"Clean Architecture"}
+	// "clean arch" should NOT match "clean architecture"
+	text := "The clean arch of the building is nice."
+	kws := e.ExtractTechnicalKeywords(text, skills)
+	if len(kws) != 0 {
+		t.Errorf("expected no match for partial phrase, got %v", kws)
+	}
+}
+
+func TestExtractTechnicalKeywordsMultiWordCaseInsensitive(t *testing.T) {
+	e := NewExtractor(map[string][]string{})
+	skills := []string{"Machine Learning"}
+	text := "We do MACHINE LEARNING at work."
+	kws := e.ExtractTechnicalKeywords(text, skills)
+	found := false
+	for _, kw := range kws {
+		if kw == "Machine Learning" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected 'Machine Learning' in extracted keywords, got %v", kws)
 	}
 }

@@ -64,22 +64,38 @@ func (e *Extractor) ExtractKeywords(text string) []string {
 }
 
 // ExtractTechnicalKeywords extracts keywords from text that match any of the
-// given skill names. A word matches when its Levenshtein similarity with a
-// skill name is at least matchThreshold (90%).
+// given skill names. A single-word skill matches when a word's Levenshtein
+// similarity with the skill name is at least matchThreshold (90%). Multi-word
+// skill names (e.g. "Clean Architecture") match when the phrase appears in the
+// text as a contiguous sequence of words.
 func (e *Extractor) ExtractTechnicalKeywords(text string, skillNames []string) []string {
 	words := e.ExtractKeywords(text)
+	lowerText := strings.ToLower(text)
 
 	seen := make(map[string]bool)
 	var technical []string
 
-	for _, word := range words {
-		for _, techKeyword := range skillNames {
-			if seen[strings.ToLower(techKeyword)] {
-				continue
+	for _, techKeyword := range skillNames {
+		kwLower := strings.ToLower(techKeyword)
+		if seen[kwLower] {
+			continue
+		}
+
+		// Multi-word phrase: check if the phrase appears in the text
+		if strings.Contains(kwLower, " ") {
+			if phraseInText(lowerText, kwLower) {
+				seen[kwLower] = true
+
+				technical = append(technical, techKeyword)
 			}
 
-			if levenshteinSimilarity(word, strings.ToLower(techKeyword)) >= matchThreshold {
-				seen[strings.ToLower(techKeyword)] = true
+			continue
+		}
+
+		// Single word: Levenshtein match against individual words
+		for _, word := range words {
+			if levenshteinSimilarity(word, kwLower) >= matchThreshold {
+				seen[kwLower] = true
 
 				technical = append(technical, techKeyword)
 
@@ -89,6 +105,36 @@ func (e *Extractor) ExtractTechnicalKeywords(text string, skillNames []string) [
 	}
 
 	return technical
+}
+
+// phraseInText reports whether the given lowercase phrase appears in the
+// lowercase text, matching on word boundaries so "clean arch" does not match
+// "clean architecture".
+func phraseInText(lowerText, phrase string) bool {
+	idx := strings.Index(lowerText, phrase)
+	for idx >= 0 {
+		before := idx == 0 || !isWordChar(lowerText[idx-1])
+		afterIdx := idx + len(phrase)
+
+		after := afterIdx >= len(lowerText) || !isWordChar(lowerText[afterIdx])
+		if before && after {
+			return true
+		}
+
+		next := strings.Index(lowerText[idx+1:], phrase)
+		if next < 0 {
+			break
+		}
+
+		idx += 1 + next
+	}
+
+	return false
+}
+
+// isWordChar reports whether r is an alphanumeric character.
+func isWordChar(r byte) bool {
+	return (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9')
 }
 
 // levenshteinSimilarity returns the similarity ratio between two strings
