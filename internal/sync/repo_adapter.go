@@ -26,8 +26,8 @@ func (a *SQLRepoAdapter) GetSourceByName(name string) (int, time.Time, error) {
 		return 0, time.Time{}, err
 	}
 	var lastSynced time.Time
-	if src.LastSyncedAt != "" {
-		t, err := time.Parse(time.RFC3339, src.LastSyncedAt)
+	if src.LastSyncedAt != nil && *src.LastSyncedAt != "" {
+		t, err := time.Parse(time.RFC3339, *src.LastSyncedAt)
 		if err == nil {
 			lastSynced = t
 		}

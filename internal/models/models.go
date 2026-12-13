@@ -2,14 +2,14 @@ package models
 
 // Source represents a data source for skills (ESCO, O*NET, Personal)
 type Source struct {
-	ID              int    `json:"id"`
-	Name            string `json:"name"`
-	Description     string `json:"description,omitempty"`
-	IsOfficial      bool   `json:"is_official"`
-	CreatedAt       string `json:"created_at,omitempty"`
-	UpdatedAt       string `json:"updated_at,omitempty"`
-	LastSyncedAt    string `json:"last_synced_at,omitempty"`
-	UpstreamVersion string `json:"upstream_version,omitempty"`
+	ID              int     `json:"id"`
+	Name            string  `json:"name"`
+	Description     string  `json:"description,omitempty"`
+	IsOfficial      bool    `json:"is_official"`
+	CreatedAt       string  `json:"created_at,omitempty"`
+	UpdatedAt       string  `json:"updated_at,omitempty"`
+	LastSyncedAt    *string `json:"last_synced_at,omitempty"`   //nolint:tagliatelle // nullable DB column
+	UpstreamVersion *string `json:"upstream_version,omitempty"` //nolint:tagliatelle // nullable DB column
 }
 
 // Type represents a skill type category (Programming Language, Tool, etc.)

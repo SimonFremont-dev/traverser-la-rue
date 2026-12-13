@@ -21,12 +21,12 @@ const maxErrorBodyBytes = 512
 
 // ESCOConfig configures the ESCO provider.
 type ESCOConfig struct {
-	BaseURL    string        // e.g. "https://esco.ec.europa.eu/ws"
-	Langs      []string      // languages to fetch, e.g. ["en", "fr"]
-	Version    string        // upstream version, e.g. "v1.2.1"
-	HTTPClient *http.Client  // optional; defaults to 30s timeout client
-	PageLimit  int           // optional; defaults to 100
-	PageDelay  time.Duration // optional; delay between pages for rate limiting
+	BaseURL    string       // e.g. "https://ec.europa.eu/esco/api"
+	Langs      []string     // languages to fetch, e.g. ["en", "fr"]
+	Version    string       // upstream version, e.g. "v1.2.1"
+	HTTPClient *http.Client //nolint:exhaustruct,exhaustruct_v5,lll // only Timeout matters here
+	PageLimit  int          // optional; defaults to 100
+	PageDelay  time.Duration
 }
 
 // ESCOProvider fetches skills from the ESCO REST API.
@@ -37,7 +37,7 @@ type ESCOProvider struct {
 // NewESCOProvider creates a new ESCO provider.
 func NewESCOProvider(cfg ESCOConfig) *ESCOProvider {
 	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = &http.Client{Timeout: defaultHTTPTimeout} //nolint:exhaustruct,exhaustruct_v5,lll // only Timeout matters here
+		cfg.HTTPClient = &http.Client{Timeout: defaultHTTPTimeout} //nolint:exhaustruct,exhaustruct_v5 // only Timeout matters here
 	}
 	if cfg.PageLimit <= 0 {
 		cfg.PageLimit = 100
@@ -55,17 +55,42 @@ func (p *ESCOProvider) Name() string { return "ESCO" }
 // Version returns the upstream ESCO version string.
 func (p *ESCOProvider) Version() string { return p.cfg.Version }
 
+// escoConceptRef is a reference to a concept in the paginated list.
+type escoConceptRef struct {
+	URI  string `json:"uri"`
+	HREF string `json:"href"`
+}
+
+// escoConceptDetail is the full concept in the _embedded map.
+// preferredLabel and description are language-keyed objects in the ESCO API;
+// we decode them as raw JSON and extract the target language.
+type escoConceptDetail struct {
+	URI            string          `json:"uri"`
+	Title          string          `json:"title"`
+	PreferredLabel json.RawMessage `json:"preferredLabel"`
+	Description    json.RawMessage `json:"description"`
+}
+
+// langMap extracts a language-specific string from a JSON object like
+// {"en": "text", "fr": "texte"}.
+func langMap(raw json.RawMessage, lang string) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var m map[string]string
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return ""
+	}
+
+	return m[lang]
+}
+
 // escoAPIResponse mirrors the ESCO REST API paginated response.
 type escoAPIResponse struct {
-	Embedded struct {
-		Concepts []struct {
-			URI         string `json:"uri"`
-			PrefLabel   string `json:"prefLabel"`
-			Definition  string `json:"definition"`
-			ConceptType string `json:"conceptType"`
-		} `json:"concepts"`
-	} `json:"_embedded"` //nolint:tagliatelle // ESCO API uses HAL _embedded
-	Total int `json:"total"`
+	Count    int                          `json:"count"`
+	Total    int                          `json:"total"`
+	Concepts []escoConceptRef             `json:"concepts"`
+	Embedded map[string]escoConceptDetail `json:"_embedded"` //nolint:tagliatelle // ESCO API uses HAL _embedded
 }
 
 // Fetch retrieves all skill entries from ESCO for each configured language.
@@ -99,17 +124,27 @@ func (p *ESCOProvider) fetchLanguage(ctx context.Context, lang string) ([]SkillE
 			return nil, err
 		}
 
-		for _, c := range resp.Embedded.Concepts {
+		for _, conceptRef := range resp.Concepts {
+			detail, ok := resp.Embedded[conceptRef.URI]
+			if !ok {
+				continue
+			}
+
+			name := langMap(detail.PreferredLabel, lang)
+			if name == "" {
+				name = detail.Title
+			}
+
 			entries = append(entries, SkillEntry{
-				Name:        c.PrefLabel,
-				ExternalID:  c.URI,
-				Description: c.Definition,
-				TypeName:    mapConceptType(c.ConceptType),
+				Name:        name,
+				ExternalID:  detail.URI,
+				Description: langMap(detail.Description, lang),
+				TypeName:    typeOther,
 			})
 		}
 
-		offset += len(resp.Embedded.Concepts)
-		if len(resp.Embedded.Concepts) == 0 || offset >= resp.Total {
+		offset += len(resp.Concepts)
+		if len(resp.Concepts) == 0 || offset >= resp.Total {
 			break
 		}
 
@@ -137,6 +172,7 @@ func (p *ESCOProvider) fetchPage(ctx context.Context, lang string, offset int) (
 	q.Set("language", lang)
 	q.Set("offset", strconv.Itoa(offset))
 	q.Set("limit", strconv.Itoa(p.cfg.PageLimit))
+	q.Set("selectedVersion", p.cfg.Version)
 	parsedURL.RawQuery = q.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsedURL.String(), nil)
@@ -153,7 +189,6 @@ func (p *ESCOProvider) fetchPage(ctx context.Context, lang string, offset int) (
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
-
 		return nil, fmt.Errorf("%w: status %d: %s", errESCOAPI, resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 
@@ -165,7 +200,7 @@ func (p *ESCOProvider) fetchPage(ctx context.Context, lang string, offset int) (
 	return &apiResp, nil
 }
 
-// mapConceptType maps an ESCO concept type to a local `type` table name.
+// mapConceptType maps an ESCO concept type string to a local type name.
 func mapConceptType(conceptType string) string {
 	switch strings.ToLower(strings.ReplaceAll(conceptType, " ", "")) {
 	case "transversalskill":

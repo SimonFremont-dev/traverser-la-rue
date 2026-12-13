@@ -16,7 +16,7 @@ func BuildProviders(cfg config.SkillSyncConfig) []Provider {
 
 	if cfg.ESCOEnabled {
 		providers = append(providers, NewESCOProvider(ESCOConfig{ //nolint:exhaustruct,exhaustruct_v5,lll // only relevant fields set
-			BaseURL:   "https://esco.ec.europa.eu/ws",
+			BaseURL:   "https://ec.europa.eu/esco/api",
 			Langs:     cfg.ESCOLangs,
 			Version:   "v1.2.1",
 			PageDelay: escoPageDelay,

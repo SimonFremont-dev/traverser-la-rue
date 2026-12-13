@@ -34,11 +34,18 @@ func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 
 	for rows.Next() {
 		s := &models.Source{}
+		var lastSynced, upstream sql.NullString
 		if err := rows.Scan(
 			&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
-			&s.LastSyncedAt, &s.UpstreamVersion,
+			&lastSynced, &upstream,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan source: %w", err)
+		}
+		if lastSynced.Valid {
+			s.LastSyncedAt = &lastSynced.String
+		}
+		if upstream.Valid {
+			s.UpstreamVersion = &upstream.String
 		}
 		sources = append(sources, s)
 	}
@@ -49,13 +56,14 @@ func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 // GetSourceByName returns a source by name
 func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error) {
 	s := &models.Source{}
+	var lastSynced, upstream sql.NullString
 	err := r.db.QueryRow(
 		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
 		 FROM source WHERE LOWER(name) = LOWER($1)`,
 		name,
 	).Scan(
 		&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
-		&s.LastSyncedAt, &s.UpstreamVersion,
+		&lastSynced, &upstream,
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -63,6 +71,13 @@ func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error
 		}
 		return nil, fmt.Errorf("failed to get source: %w", err)
 	}
+	if lastSynced.Valid {
+		s.LastSyncedAt = &lastSynced.String
+	}
+	if upstream.Valid {
+		s.UpstreamVersion = &upstream.String
+	}
+
 	return s, nil
 }
 
@@ -81,11 +96,18 @@ func (r *SkillSQLRepository) GetOfficialSources() ([]*models.Source, error) {
 
 	for rows.Next() {
 		s := &models.Source{}
+		var lastSynced, upstream sql.NullString
 		if err := rows.Scan(
 			&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
-			&s.LastSyncedAt, &s.UpstreamVersion,
+			&lastSynced, &upstream,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan source: %w", err)
+		}
+		if lastSynced.Valid {
+			s.LastSyncedAt = &lastSynced.String
+		}
+		if upstream.Valid {
+			s.UpstreamVersion = &upstream.String
 		}
 		sources = append(sources, s)
 	}
@@ -486,14 +508,21 @@ func (r *SkillSQLRepository) UpdateSourceSyncMetadata(sourceName, version string
 // GetSourceSyncMetadata returns a source with its sync metadata populated.
 func (r *SkillSQLRepository) GetSourceSyncMetadata(sourceName string) (*models.Source, error) {
 	s := &models.Source{}
+	var lastSynced, upstream sql.NullString
 	err := r.db.QueryRowContext(context.Background(),
 		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
 		 FROM source WHERE LOWER(name) = LOWER($1)`,
 		sourceName,
 	).Scan(
 		&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
-		&s.LastSyncedAt, &s.UpstreamVersion,
+		&lastSynced, &upstream,
 	)
+	if lastSynced.Valid {
+		s.LastSyncedAt = &lastSynced.String
+	}
+	if upstream.Valid {
+		s.UpstreamVersion = &upstream.String
+	}
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("source not found: %s", sourceName)
