@@ -215,3 +215,68 @@ test("throws an Error with server message when response is not ok", async () => 
   );
   await expect(api.listProfiles()).rejects.toThrow("invalid profile");
 });
+
+// ---- resume generation ----
+
+test("listTemplates GETs /api/templates and unwraps the wrapper", async () => {
+  const fetchMock = mockFetchOnce({
+    templates: [
+      { id: 1, name: "CV", format: "docx", file_path: "x", tag_count: 9 },
+    ],
+  });
+  const templates = await api.listTemplates();
+  expect(fetchMock).toHaveBeenCalledWith("/api/templates", undefined);
+  expect(templates).toHaveLength(1);
+  expect(templates[0].tag_count).toBe(9);
+});
+
+test("uploadTemplate POSTs multipart form", async () => {
+  const fetchMock = mockFetchOnce({ id: 3, name: "CV", format: "docx" });
+  const file = new File(["PK\x03\x04"], "cv.docx");
+  await api.uploadTemplate("CV", file);
+  const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+  expect(url).toBe("/api/templates");
+  expect(init.method).toBe("POST");
+  expect(init.body).toBeInstanceOf(FormData);
+});
+
+test("generateResume POSTs JSON and returns a blob", async () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    blob: async () => new Blob(["docx-bytes"]),
+    text: async () => "",
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const blob = await api.generateResume({
+    profile_id: 1,
+    template_id: 2,
+    format: "docx",
+  });
+  const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+  expect(url).toBe("/api/resume/generate");
+  expect(JSON.parse(String(init.body))).toEqual({
+    profile_id: 1,
+    template_id: 2,
+    format: "docx",
+  });
+  expect(blob).toBeInstanceOf(Blob);
+  expect(blob.size).toBe(10);
+});
+
+test("listResumes GETs /api/resumes?profile_id=", async () => {
+  const fetchMock = mockFetchOnce([{ id: 9, profile_id: 1, format: "docx" }]);
+  const resumes = await api.listResumes(1);
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/resumes?profile_id=1",
+    undefined,
+  );
+  expect(resumes[0].format).toBe("docx");
+});
+
+test("generateResume throws on HTTP error", async () => {
+  mockFetchOnce("boom", false);
+  await expect(
+    api.generateResume({ profile_id: 1, format: "html" }),
+  ).rejects.toThrow();
+});

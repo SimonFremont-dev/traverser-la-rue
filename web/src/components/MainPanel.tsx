@@ -27,7 +27,9 @@ interface MainPanelProps {
   onDeleteItem: (selected: SelectedItem) => void;
   onToggleInclude: (selected: SelectedItem, include: boolean) => void;
   onSave: () => void;
-  onExport: () => void;
+  onGenerate: () => void;
+  onUploadPicture: (file: File) => void;
+  pictureUrl?: string;
   onDropSkill?: (skillName: string, target: SelectedItem) => void;
 }
 
@@ -465,7 +467,9 @@ export function MainPanel({
   onDeleteItem,
   onToggleInclude,
   onSave,
-  onExport,
+  onGenerate,
+  onUploadPicture,
+  pictureUrl,
   onDropSkill,
 }: MainPanelProps) {
   const [addType, setAddType] = useState<EntityKind>("experience");
@@ -578,9 +582,31 @@ export function MainPanel({
         <button onClick={onSave} className="btn btn-success">
           Save
         </button>
-        <button onClick={onExport} className="btn btn-primary">
-          Export
+        <button onClick={onGenerate} className="btn btn-primary">
+          Generate
         </button>
+        <label className="btn btn-secondary" htmlFor="picture-upload">
+          {pictureUrl ? "Change picture" : "Add picture"}
+        </label>
+        <input
+          id="picture-upload"
+          type="file"
+          accept="image/*"
+          style={{ display: "none" }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+              onUploadPicture(file);
+            }
+          }}
+        />
+        {pictureUrl && (
+          <img
+            src={pictureUrl}
+            alt="Profile"
+            style={{ width: 48, height: 48, borderRadius: "50%" }}
+          />
+        )}
       </div>
     </section>
   );

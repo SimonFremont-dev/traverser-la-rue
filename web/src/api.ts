@@ -1,5 +1,6 @@
 import type {
   CreateCustomSkillRequest,
+  GenerateResumeRequest,
   CreateEducationRequest,
   CreateExperienceRequest,
   CreateProfileRequest,
@@ -16,6 +17,8 @@ import type {
   MatchResult,
   Profile,
   Project,
+  Resume,
+  Template,
   UpdateEducationRequest,
   UpdateExperienceRequest,
   UpdateProfileRequest,
@@ -275,6 +278,60 @@ export const api = {
 
   exportResume: (body: ExportRequest) =>
     request<ExportResult>("/export", jsonInit(body)),
+
+  // ---- resume generation ----
+  listTemplates: async (): Promise<Template[]> => {
+    const data = await request<unknown>("/templates");
+    return unwrapArray<Template>(data, "templates");
+  },
+
+  uploadTemplate: async (name: string, file: File): Promise<Template> => {
+    const form = new FormData();
+    form.append("name", name);
+    form.append("file", file);
+    const response = await fetch(`${API_BASE}/templates`, {
+      method: "POST",
+      body: form,
+    });
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
+    return (await response.json()) as Template;
+  },
+
+  deleteTemplate: (id: number) => request<void>(`/templates/${id}`, deleteInit),
+
+  uploadProfilePicture: async (file: File): Promise<{ url: string }> => {
+    const form = new FormData();
+    form.append("picture", file);
+    const response = await fetch(`${API_BASE}/profile/picture`, {
+      method: "POST",
+      body: form,
+    });
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
+    return (await response.json()) as { url: string };
+  },
+
+  profilePictureUrl: () => `${API_BASE}/profile/picture`,
+
+  generateResume: async (body: GenerateResumeRequest): Promise<Blob> => {
+    const response = await fetch(`${API_BASE}/resume/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
+    return await response.blob();
+  },
+
+  listResumes: (profileId: number) =>
+    request<Resume[]>(`/resumes?profile_id=${profileId}`),
+
+  resumeDownloadUrl: (id: number) => `${API_BASE}/resumes/${id}/download`,
 };
 
 export { ENTITY_PATH };

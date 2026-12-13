@@ -3,6 +3,7 @@ import { api } from "./api";
 import { LoadingOverlay, ToastMessage } from "./components/Feedback";
 import { JobOfferPanel } from "./components/JobOfferPanel";
 import { MainPanel } from "./components/MainPanel";
+import GenerateModal from "./components/GenerateModal";
 import { SkillPanel } from "./components/SkillPanel";
 import { computeExperienceScore } from "./matching";
 import type {
@@ -13,6 +14,7 @@ import type {
   EntityKind,
   LinkSkillRequest,
   MatchResult,
+  Template,
   Profile,
   SelectedItem,
   Toast,
@@ -43,6 +45,10 @@ export default function App() {
     ReadonlySet<string>
   >(new Set());
   const [matchResult, setMatchResult] = useState<MatchResult | null>(null);
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [generating, setGenerating] = useState(false);
+  const [pictureUrl, setPictureUrl] = useState<string | undefined>(undefined);
   const [experienceScores, setExperienceScores] = useState<Map<number, number>>(
     new Map(),
   );
@@ -308,24 +314,59 @@ export default function App() {
       showToast("Profile saved!", "info");
     });
 
-  const onExport = () =>
-    void run("Exporting resume data...", async () => {
+  const onOpenGenerate = () => {
+    setGenerateOpen(true);
+    void run("Loading templates...", async () => {
+      setTemplates(await api.listTemplates());
+    });
+  };
+
+  const onGenerate = (format: "docx" | "html", templateId?: number) =>
+    void run("Generating resume...", async () => {
       if (!profile) {
         throw new Error("Please select a profile first");
       }
-      const result = await api.exportResume({ profile_id: profile.id });
-      const blob = new Blob([JSON.stringify(result, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `resume-export-${profile.id}-${Date.now()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast("Resume data exported!", "info");
+      setGenerating(true);
+      try {
+        const blob = await api.generateResume({
+          profile_id: profile.id,
+          template_id: templateId,
+          format,
+          keywords: matchResult?.matched ?? [],
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `resume-${profile.id}-${Date.now()}.${format}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Resume generated!", "info");
+        setGenerateOpen(false);
+      } finally {
+        setGenerating(false);
+      }
+    });
+
+  const onUploadTemplate = (name: string, file: File) =>
+    void run("Uploading template...", async () => {
+      const created = await api.uploadTemplate(name, file);
+      setTemplates((current) => [created, ...current]);
+      showToast("Template uploaded!", "info");
+    });
+
+  const onDeleteTemplate = (id: number) =>
+    void run("Deleting template...", async () => {
+      await api.deleteTemplate(id);
+      setTemplates((current) => current.filter((t) => t.id !== id));
+    });
+
+  const onUploadPicture = (file: File) =>
+    void run("Uploading picture...", async () => {
+      await api.uploadProfilePicture(file);
+      setPictureUrl(`${api.profilePictureUrl()}?t=${Date.now()}`);
+      showToast("Picture uploaded!", "info");
     });
 
   const onLoadOffer = (text: string) =>
@@ -532,7 +573,9 @@ export default function App() {
               onDeleteItem={onDeleteItem}
               onToggleInclude={onToggleInclude}
               onSave={onSave}
-              onExport={onExport}
+              onGenerate={onOpenGenerate}
+              onUploadPicture={onUploadPicture}
+              pictureUrl={pictureUrl}
               onDropSkill={onDropSkill}
             />
           ) : (
@@ -592,6 +635,15 @@ export default function App() {
 
         <LoadingOverlay visible={loading} message={loadingMessage} />
         <ToastMessage toast={toast} />
+        <GenerateModal
+          open={generateOpen}
+          templates={templates}
+          generating={generating}
+          onClose={() => setGenerateOpen(false)}
+          onGenerate={onGenerate}
+          onUploadTemplate={onUploadTemplate}
+          onDeleteTemplate={onDeleteTemplate}
+        />
       </main>
 
       <footer>
