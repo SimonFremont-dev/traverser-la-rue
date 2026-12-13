@@ -364,7 +364,8 @@ func (h *Handlers) extractKeywords(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-// matchProfile matches a profile against keywords
+// matchProfile matches a profile against keywords and returns a flat DTO
+// ({matched, unmatched}) consumed by the React frontend.
 func (h *Handlers) matchProfile(w http.ResponseWriter, r *http.Request) {
 	var req models.MatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -378,8 +379,20 @@ func (h *Handlers) matchProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	dto := models.MatchResultDTO{
+		Matched:   make([]string, 0, len(matchResult.MatchedSkills)),
+		Unmatched: matchResult.UnmatchedKeywords,
+	}
+	for _, ms := range matchResult.MatchedSkills {
+		dto.Matched = append(dto.Matched, ms.SkillName)
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(matchResult)
+
+	err = json.NewEncoder(w).Encode(dto)
+	if err != nil {
+		log.Printf("failed to encode response: %v", err)
+	}
 }
 
 // generateResume generates a resume

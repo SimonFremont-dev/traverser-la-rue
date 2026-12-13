@@ -88,6 +88,21 @@ export default function App() {
     })();
   }, []);
 
+  const runMatch = useCallback(
+    async (kws: string[], profileId: number) => {
+      if (kws.length === 0) {
+        return;
+      }
+      const result = await api.match({ profile_id: profileId, keywords: kws });
+      setMatchResult(result);
+      showToast(
+        `Matched ${result.matched.length} of ${kws.length} keywords!`,
+        "info",
+      );
+    },
+    [showToast],
+  );
+
   const refresh = useCallback(async () => {
     if (!profile) {
       return;
@@ -109,7 +124,11 @@ export default function App() {
       const found = items.find((i) => i.id === prev.item.id);
       return found ? { kind: prev.kind, item: found } : null;
     });
-  }, [profile]);
+    // Auto re-match when skills change and a job offer is loaded
+    if (keywords.length > 0) {
+      await runMatch(keywords, next.id);
+    }
+  }, [profile, keywords, runMatch]);
 
   const onProfileFieldChange = (
     field: "name" | "family_name" | "email" | "phone",
@@ -260,6 +279,9 @@ export default function App() {
       setKeywords(extracted);
       setMatchResult(null);
       showToast(`${extracted.length} keywords extracted!`, "info");
+      if (profile) {
+        await runMatch(extracted, profile.id);
+      }
     });
 
   const onFetchUrl = (url: string, fillText: (text: string) => void) =>
@@ -275,25 +297,6 @@ export default function App() {
       const content = await api.fetchUrl(url);
       fillText(content);
       showToast('URL loaded! Click "Load" to extract keywords.', "info");
-    });
-
-  const onMatch = () =>
-    void run("Matching skills against job offer...", async () => {
-      if (!profile) {
-        throw new Error("Please select a profile first");
-      }
-      if (keywords.length === 0) {
-        throw new Error("Please load a job offer first");
-      }
-      const result = await api.match({
-        profile_id: profile.id,
-        keywords,
-      });
-      setMatchResult(result);
-      showToast(
-        `Matched ${result.matched.length} of ${keywords.length} keywords!`,
-        "info",
-      );
     });
 
   const createProfile = () =>
@@ -328,10 +331,10 @@ export default function App() {
       <main>
         <div className="app-layout">
           <JobOfferPanel
+            keywords={keywords}
             matchResult={matchResult}
             onLoad={onLoadOffer}
             onFetchUrl={onFetchUrl}
-            onMatch={onMatch}
           />
 
           {profile ? (

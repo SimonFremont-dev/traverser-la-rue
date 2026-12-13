@@ -86,6 +86,37 @@ func TestMatchProfileToKeywordsCommonSkills(t *testing.T) {
 	}
 }
 
+func TestMatchProfileToKeywordsIncludesEntityLinkedSkills(t *testing.T) {
+	s := newTestService(t)
+	profile := seedProfile(t, s)
+
+	// Link a DB dictionary skill (e.g. Java) to an experience — this is how
+	// skills added from the SkillPanel dropdown are stored.
+	exp := &models.ProfileExperience{Company: "Tmp", Position: "Dev", StartDate: "2024-01"}
+	if err := s.repo.AddExperience(profile.ID, exp); err != nil {
+		t.Fatalf("AddExperience failed: %v", err)
+	}
+	if err := s.repo.LinkSkillToEntity("experience", exp.ID, models.SkillRef{ID: 42, Name: "Java", Source: "db"}); err != nil {
+		t.Fatalf("LinkSkillToEntity failed: %v", err)
+	}
+
+	resp, err := s.MatchProfileToKeywords(profile.ID, []string{"java", "rust"})
+	if err != nil {
+		t.Fatalf("MatchProfileToKeywords failed: %v", err)
+	}
+
+	matchedNames := map[string]bool{}
+	for _, ms := range resp.MatchedSkills {
+		matchedNames[strings.ToLower(ms.SkillName)] = true
+	}
+	if !matchedNames["java"] {
+		t.Errorf("expected java in matched skills, got %+v", resp.MatchedSkills)
+	}
+	if len(resp.UnmatchedKeywords) != 1 || resp.UnmatchedKeywords[0] != "rust" {
+		t.Errorf("expected [rust] unmatched, got %+v", resp.UnmatchedKeywords)
+	}
+}
+
 func TestExportResume(t *testing.T) {
 	s := newTestService(t)
 	profile := seedProfile(t, s)

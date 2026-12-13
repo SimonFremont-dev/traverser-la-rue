@@ -194,6 +194,13 @@ type MatchedSkill struct {
 	MatchType       string  `json:"match_type"` // exact, partial, fuzzy
 }
 
+// MatchResultDTO is the flat API response sent to the frontend by POST /api/match.
+// matched holds the keywords found in the user's skills; unmatched the rest.
+type MatchResultDTO struct {
+	Matched   []string `json:"matched"`
+	Unmatched []string `json:"unmatched"`
+}
+
 // MatchResponse contains matching results
 type MatchResponse struct {
 	Profile *Profile `json:"profile"`

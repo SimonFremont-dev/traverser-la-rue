@@ -318,7 +318,7 @@ func TestCustomSkillEndpoints(t *testing.T) {
 	}
 }
 
-func TestMatchReturnsCommonSkills(t *testing.T) {
+func TestMatchReturnsDTO(t *testing.T) {
 	r, svc := newTestRouter(t)
 	profile := seedProfile(t, svc)
 
@@ -330,12 +330,15 @@ func TestMatchReturnsCommonSkills(t *testing.T) {
 		t.Fatalf("POST /api/match: got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	var resp models.MatchResponse
+	var resp models.MatchResultDTO
 	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode match response: %v", err)
 	}
-	if len(resp.CommonSkills) != 1 || resp.CommonSkills[0].Name != "Go" || resp.CommonSkills[0].Source != "custom" {
-		t.Errorf("unexpected common_skills: %+v", resp.CommonSkills)
+	if len(resp.Matched) != 1 || resp.Matched[0] != "Go" {
+		t.Errorf("unexpected matched: %+v", resp.Matched)
+	}
+	if len(resp.Unmatched) != 1 || resp.Unmatched[0] != "rust" {
+		t.Errorf("unexpected unmatched: %+v", resp.Unmatched)
 	}
 }
 

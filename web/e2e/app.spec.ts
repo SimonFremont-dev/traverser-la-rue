@@ -73,7 +73,7 @@ test("shows the creation form when no profile exists, then creates one", async (
   );
 });
 
-test("extracts keywords from a pasted job offer and matches them", async ({
+test("extracts keywords from a pasted job offer and auto-matches them", async ({
   page,
 }) => {
   await mockApi(page);
@@ -84,18 +84,12 @@ test("extracts keywords from a pasted job offer and matches them", async ({
     .locator("#offer-text")
     .fill("We are looking for a Go backend developer with Docker experience.");
   await page.getByRole("button", { name: "Load", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("3 keywords extracted!");
-
-  await page.getByRole("button", { name: "Match" }).click();
+  // Auto-match fires after keyword extraction — no Match button needed
   await expect(page.getByRole("alert")).toContainText(
     "Matched 1 of 3 keywords!",
   );
-  await expect(page.locator(".match-results .matched-title")).toHaveText(
-    "Matched (1):",
-  );
   await expect(page.locator(".tag-matched")).toHaveCount(1);
   await expect(page.locator(".tag-matched")).toHaveText("Go");
-  await expect(page.locator(".unmatched-title")).toHaveText("Unmatched (2):");
   await expect(page.locator(".tag-unmatched")).toHaveCount(2);
 });
 
