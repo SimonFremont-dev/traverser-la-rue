@@ -813,10 +813,6 @@ button.tag[draggable="false"] {
   white-space: nowrap;
 }
 
-.score-badge.medium {
-  background: #fef3c7;
-  color: #92400e;
-}
 
 .score-badge.high {
   background: #d1fae5;

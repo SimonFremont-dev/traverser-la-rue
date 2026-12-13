@@ -72,7 +72,7 @@ function isSkillMatched(
 
 function ScoreBadge({ score }: { score: number }) {
   const cls =
-    score > 75 ? "score-badge high" : score >= 50 ? "score-badge medium" : "score-badge";
+    score >= 50 ? "score-badge high" : "score-badge";
   return <span className={cls}>{score}% match</span>;
 }
 

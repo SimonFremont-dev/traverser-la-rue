@@ -1,10 +1,10 @@
-# Task 005 — Auto-check experiences >75% match (TDD)
+# Task 005 — Auto-check experiences >=50% match (TDD)
 
 **Type**: sequential (depends on tasks 001 and 004)
 
 ## What
 When match results are computed, automatically set `include_in_export = true`
-for any experience whose match score exceeds 75%.
+for any experience whose match score exceeds 50%.
 
 ## Implementation
 - In `App.tsx`, add a `useEffect` that runs when `matchResult` changes:
@@ -29,7 +29,7 @@ for any experience whose match score exceeds 75%.
 - When matchResult has high match for an experience, updateExperience is called
   with include_in_export: true
 - Experiences already included are not re-updated
-- Experiences with score <= 75% are not auto-checked
+- Experiences with score <= 50% are not auto-checked
 - No API calls when no matchResult
 
 ## Files

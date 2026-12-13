@@ -363,9 +363,9 @@ test("score badge not shown when no experienceScores", () => {
   expect(screen.queryByText(/% match/i)).toBeNull();
 });
 
-test("score badge uses medium class for 50-75%", () => {
+test("score badge uses high class for >=50%", () => {
   const scores = new Map<number, number>([[10, 60]]);
   renderPanel({ experienceScores: scores, matchResult: { matched: ["Go"], unmatched: [] } });
   const badge = screen.getByText(/60% match/i);
-  expect(badge.className).toContain("medium");
+  expect(badge.className).toContain("high");
 });

@@ -72,11 +72,11 @@ experienceScore(exp, activeKeywords, matchedKeywords) =
 
 ### Auto-check logic
 After `runMatch` completes and `matchResult` is set, iterate over all
-experiences. For each with score > 75% and `include_in_export === false`,
+experiences. For each with score > 50% and `include_in_export === false`,
 call `api.updateExperience(profile.id, exp.id, { include_in_export: true })`.
 
 This must happen in a `useEffect` that watches `matchResult`, with a guard
-to avoid infinite loops (only auto-check when score > 75% AND not already
+to avoid infinite loops (only auto-check when score > 50% AND not already
 included).
 
 ### Changes
@@ -84,8 +84,8 @@ included).
 - **MainPanel.tsx**: `ItemCard` receives the computed score as a prop and
   displays it as a badge. Only for `kind === "experience"`.
 - **App.tsx**: Add a `useEffect` on `matchResult` that auto-checks
-  experiences with score > 75%.
-- **CSS**: Style the score badge (green if > 75%, orange if 50-75%, grey otherwise).
+  experiences with score > 50%.
+- **CSS**: Style the score badge (green if > 50%, orange if 50-50%, grey otherwise).
 
 ## File Impact Summary
 
@@ -97,6 +97,6 @@ included).
 | `web/src/components/JobOfferPanel.test.tsx` | Test match % display |
 | `web/src/components/MainPanel.tsx` | Unified Add section, per-exp score badge |
 | `web/src/components/MainPanel.test.tsx` | Tests for unified add, score badge |
-| `web/src/App.tsx` | Auto-check useEffect for >75% experiences |
+| `web/src/App.tsx` | Auto-check useEffect for >=50% experiences |
 | `web/src/App.test.tsx` | Test auto-check behavior |
 | `web/src/styles.css` | Styles for %, badge, unified add |

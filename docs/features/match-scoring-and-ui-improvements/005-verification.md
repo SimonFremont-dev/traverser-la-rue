@@ -41,6 +41,6 @@
 ### Per-experience score & auto-check
 - [x] Score badge on each experience card when offer loaded
 - [x] Score = matched keywords by experience / total active keywords * 100
-- [x] Auto-check (include_in_export=true) when score > 75%
+- [x] Auto-check (include_in_export=true) when score > 50%
 - [x] Auto-check via API, guarded against already-included items
 - [x] Tests cover scoring and auto-check logic

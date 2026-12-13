@@ -13,7 +13,7 @@ Three related improvements to the job-offer matching experience:
    dropdown, then fills the relevant form.
 3. **Per-experience match score & auto-select** — Each experience card shows
    its own match score against the loaded offer. If an experience's score is
-   above 75%, its "include in export" checkbox is automatically checked.
+   at or above 50%, its "include in export" checkbox is automatically checked.
 
 ## User Stories
 
@@ -32,7 +32,7 @@ Three related improvements to the job-offer matching experience:
 ### US3 — Per-experience score & auto-select
 - As a user, each experience card in the main panel displays a match score
   (percentage of offer keywords matched by that experience's skills).
-- As a user, when an experience's match score is > 75%, its export checkbox
+- As a user, when an experience's match score is > 50%, its export checkbox
   is automatically checked (include_in_export = true) — this happens on the
   frontend after matching, and persists via the existing update API.
 - As a user, the auto-check only applies to experiences (not education or
@@ -59,7 +59,7 @@ Three related improvements to the job-offer matching experience:
       loaded (e.g. "60% match")
 - [ ] The score is computed per-experience: (offer keywords matched by that
       experience's skills) / (total active offer keywords) * 100
-- [ ] When score > 75%, the experience's include_in_export is automatically
+- [ ] When score > 50%, the experience's include_in_export is automatically
       set to true (via API call)
 - [ ] Auto-check happens after matching completes, not on every render
 - [ ] Tests cover the scoring function and the auto-check logic

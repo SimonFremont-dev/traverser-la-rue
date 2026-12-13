@@ -150,7 +150,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile, keywords, runMatch]);
 
-  // Compute per-experience scores and auto-check >75% whenever matchResult changes
+  // Compute per-experience scores and auto-check >=50% whenever matchResult changes
   useEffect(() => {
     if (!profile || !matchResult || keywords.length === 0) {
       setExperienceScores(new Map());
@@ -175,13 +175,13 @@ export default function App() {
     }
     setExperienceScores(scores);
 
-    // Auto-check experiences with score > 75% that are not already included
+    // Auto-check experiences with score >= 50% that are not already included
     for (const exp of profile.experience) {
       if (exp.include_in_export) {
         continue;
       }
       const score = scores.get(exp.id) ?? 0;
-      if (score > 75) {
+      if (score >= 50) {
         void api
           .updateExperience(profile.id, exp.id, { include_in_export: true })
           .then(() => refresh())

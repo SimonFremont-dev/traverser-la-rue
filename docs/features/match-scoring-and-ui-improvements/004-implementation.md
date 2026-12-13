@@ -24,7 +24,7 @@ TypeScript compiles cleanly, ESLint passes.
 
 ### `web/src/components/MainPanel.tsx`
 - Added `experienceScores?: Map<number, number>` prop
-- Added `ScoreBadge` component with color classes (high >75%, medium 50-75%, default)
+- Added `ScoreBadge` component with color classes (high >=50%, medium 50-50%, default)
 - `ItemCard` accepts `score?: number`, renders badge for experience kind only
 - Replaced three always-visible add forms with unified `.add-section` containing a `<select>` dropdown (Experience/Education/Project) and conditional form rendering
 
@@ -33,7 +33,7 @@ TypeScript compiles cleanly, ESLint passes.
 
 ### `web/src/App.tsx`
 - Added `experienceScores` state (`Map<number, number>`)
-- New `useEffect` on `matchResult`: computes per-experience scores via `computeExperienceScore`, stores in state, and auto-calls `api.updateExperience(..., { include_in_export: true })` for experiences with score > 75% that aren't already included
+- New `useEffect` on `matchResult`: computes per-experience scores via `computeExperienceScore`, stores in state, and auto-calls `api.updateExperience(..., { include_in_export: true })` for experiences with score > 50% that aren't already included
 - Passes `experienceScores` to `MainPanel`
 
 ### `web/src/styles.css`
