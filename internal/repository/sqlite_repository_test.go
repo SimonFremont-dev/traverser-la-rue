@@ -366,3 +366,103 @@ func TestUpdateProfilePreservesNestedData(t *testing.T) {
 		t.Errorf("expected 1 project after UpdateProfile, got %d", len(got.Projects))
 	}
 }
+
+func TestTemplateCRUD(t *testing.T) {
+	repo := newTestRepo(t)
+
+	template := &models.Template{
+		Name:     "Standard CV",
+		Format:   "docx",
+		FilePath: "data/templates/standard.docx",
+		TagCount: 9,
+	}
+	if err := repo.CreateTemplate(template); err != nil {
+		t.Fatalf("CreateTemplate failed: %v", err)
+	}
+	if template.ID == 0 {
+		t.Fatal("expected template ID to be set after CreateTemplate")
+	}
+
+	templates, err := repo.ListTemplates()
+	if err != nil {
+		t.Fatalf("ListTemplates failed: %v", err)
+	}
+	if len(templates) != 1 {
+		t.Fatalf("expected 1 template, got %d", len(templates))
+	}
+	if templates[0].Name != "Standard CV" || templates[0].Format != "docx" ||
+		templates[0].FilePath != "data/templates/standard.docx" || templates[0].TagCount != 9 {
+		t.Fatalf("unexpected template: %+v", templates[0])
+	}
+
+	if err := repo.DeleteTemplate(template.ID); err != nil {
+		t.Fatalf("DeleteTemplate failed: %v", err)
+	}
+	templates, err = repo.ListTemplates()
+	if err != nil {
+		t.Fatalf("ListTemplates failed: %v", err)
+	}
+	if len(templates) != 0 {
+		t.Fatalf("expected 0 templates after delete, got %d", len(templates))
+	}
+}
+
+func TestProfilePicture(t *testing.T) {
+	repo := newTestRepo(t)
+	profile := createTestProfile(t, repo)
+
+	path, err := repo.GetProfilePicture(profile.ID)
+	if err != nil {
+		t.Fatalf("GetProfilePicture failed: %v", err)
+	}
+	if path != "" {
+		t.Fatalf("expected empty picture path, got %q", path)
+	}
+
+	if err := repo.SetProfilePicture(profile.ID, "data/pictures/me.png"); err != nil {
+		t.Fatalf("SetProfilePicture failed: %v", err)
+	}
+
+	path, err = repo.GetProfilePicture(profile.ID)
+	if err != nil {
+		t.Fatalf("GetProfilePicture failed: %v", err)
+	}
+	if path != "data/pictures/me.png" {
+		t.Fatalf("expected picture path, got %q", path)
+	}
+}
+
+func TestResumeFilePath(t *testing.T) {
+	repo := newTestRepo(t)
+	profile := createTestProfile(t, repo)
+
+	resume := &models.Resume{
+		ProfileID: profile.ID,
+		Content:   "resume content",
+		Format:    "docx",
+		Filename:  "resume.docx",
+		FilePath:  "output/resume.docx",
+	}
+	if err := repo.SaveResume(resume); err != nil {
+		t.Fatalf("SaveResume failed: %v", err)
+	}
+
+	resumes, err := repo.ListResumes(profile.ID)
+	if err != nil {
+		t.Fatalf("ListResumes failed: %v", err)
+	}
+	if len(resumes) != 1 {
+		t.Fatalf("expected 1 resume, got %d", len(resumes))
+	}
+	if resumes[0].FilePath != "output/resume.docx" || resumes[0].Filename != "resume.docx" {
+		t.Fatalf("unexpected resume: %+v", resumes[0])
+	}
+
+	got, err := repo.GetResume(resumes[0].ID)
+	if err != nil {
+		t.Fatalf("GetResume failed: %v", err)
+	}
+	if got.FilePath != "output/resume.docx" {
+		t.Fatalf("expected file path from GetResume, got %q", got.FilePath)
+	}
+}

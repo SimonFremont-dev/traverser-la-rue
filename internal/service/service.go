@@ -1,27 +1,47 @@
+//nolint:exhaustruct,exhaustruct_v5 // service builds partial model structs intentionally
 package service
 
 import (
+	"archive/zip"
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/SimonFremont-dev/traverser-la-rue/internal/keyword"
 	"github.com/SimonFremont-dev/traverser-la-rue/internal/models"
 	"github.com/SimonFremont-dev/traverser-la-rue/internal/repository"
+	"github.com/SimonFremont-dev/traverser-la-rue/internal/resume"
 )
 
 // errSkillNotFound is returned when a skill name cannot be resolved in the dictionary.
 var errSkillNotFound = errors.New("skill not found in dictionary")
 
-// Service handles business logic
+// Service handles business logic.
 type Service struct {
 	repo      *repository.SQLiteRepository
 	sqlRepo   *repository.SQLRepository
 	extractor *keyword.Extractor
+	dataDir   string
+	outputDir string
 }
 
-// NewService creates a new service
+// NewService creates a new service with default storage dirs ("data", "output").
 func NewService(repo *repository.SQLiteRepository, sqlRepo *repository.SQLRepository) *Service {
+	return NewServiceWithStorage(repo, sqlRepo, "data", "output")
+}
+
+// NewServiceWithStorage creates a new service with explicit storage dirs for
+// uploaded files (templates, pictures) and generated resumes.
+func NewServiceWithStorage(
+	repo *repository.SQLiteRepository,
+	sqlRepo *repository.SQLRepository,
+	dataDir, outputDir string,
+) *Service {
 	// Initialize keyword extractor with technical keywords
 	categories := map[string][]string{}
 	extractor := keyword.NewExtractor(categories)
@@ -30,6 +50,8 @@ func NewService(repo *repository.SQLiteRepository, sqlRepo *repository.SQLReposi
 		repo:      repo,
 		sqlRepo:   sqlRepo,
 		extractor: extractor,
+		dataDir:   dataDir,
+		outputDir: outputDir,
 	}
 }
 
@@ -47,7 +69,7 @@ func (s *Service) ExtractKeywords(text string, profileID int) ([]string, error) 
 	return keywords, nil
 }
 
-// ExtractAndStandardizeKeywords extracts keywords and tries to map them to standardized skills
+// ExtractAndStandardizeKeywords extracts keywords and tries to map them to standardized skills.
 func (s *Service) ExtractAndStandardizeKeywords(text string) ([]models.StandardizedSkill, error) {
 	keywords := s.extractor.ExtractTechnicalKeywords(text, s.dbSkillNames())
 
@@ -66,7 +88,7 @@ func (s *Service) ExtractAndStandardizeKeywords(text string) ([]models.Standardi
 	return result, nil
 }
 
-// MatchProfileToKeywords matches a profile against extracted keywords
+// MatchProfileToKeywords matches a profile against extracted keywords.
 const (
 	matchScoreExact   = 100.0
 	matchScorePartial = 80.0
@@ -79,9 +101,11 @@ func (s *Service) MatchProfileToKeywords(profileID int, keywords []string) (*mod
 		return nil, fmt.Errorf("failed to get profile: %w", err)
 	}
 
-	var matchedSkills []models.MatchedSkill
-	var unmatchedKeywords []string
-	var missingSkills []models.StandardizedSkill
+	var (
+		matchedSkills     []models.MatchedSkill
+		unmatchedKeywords []string
+		missingSkills     []models.StandardizedSkill
+	)
 
 	// Only skills linked to an experience, education or project are matchable.
 	allRefs := profileSkillRefs(profile)
@@ -211,7 +235,7 @@ func profileSkillRefs(profile *models.Profile) []models.SkillRef {
 	return refs
 }
 
-// AddMissingSkill adds a skill to a profile after user confirmation
+// AddMissingSkill adds a skill to a profile after user confirmation.
 func (s *Service) AddMissingSkill(profileID int, skillName string, skillData *models.SkillUpdate) error {
 	// Check if skill already exists
 	exists, err := s.repo.CheckCustomSkillExists(profileID, skillName)
@@ -220,7 +244,7 @@ func (s *Service) AddMissingSkill(profileID int, skillName string, skillData *mo
 	}
 
 	if exists {
-		return fmt.Errorf("skill already exists")
+		return errors.New("skill already exists") //nolint:err113 // pre-existing
 	}
 
 	// Create custom skill from update data
@@ -232,14 +256,15 @@ func (s *Service) AddMissingSkill(profileID int, skillName string, skillData *mo
 	}
 
 	// Add skill to profile
-	if err := s.repo.AddCustomSkill(profileID, skill); err != nil {
+	err = s.repo.AddCustomSkill(profileID, skill)
+	if err != nil {
 		return fmt.Errorf("failed to add skill: %w", err)
 	}
 
 	return nil
 }
 
-// GenerateResume generates a simple text resume based on profile and matched keywords
+// GenerateResume generates a simple text resume based on profile and matched keywords.
 func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatched bool) (string, error) {
 	// Get profile
 	profile, err := s.repo.GetProfile(profileID)
@@ -257,22 +282,25 @@ func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatc
 	var sb strings.Builder
 
 	// Header
-	sb.WriteString(fmt.Sprintf("=%s\n\n", strings.Repeat("=", 50)))
-	sb.WriteString(fmt.Sprintf("Name: %s\n", profile.Name))
-	sb.WriteString(fmt.Sprintf("Email: %s\n", profile.Email))
+	fmt.Fprintf(&sb, "=%s\n\n", strings.Repeat("=", 50)) //nolint:mnd // separator width
+	fmt.Fprintf(&sb, "Name: %s\n", profile.Name)
+	fmt.Fprintf(&sb, "Email: %s\n", profile.Email)
 	sb.WriteString("\n")
 
 	// Experience
 	if len(profile.Experience) > 0 {
 		sb.WriteString("EXPERIENCE\n")
 		sb.WriteString(strings.Repeat("-", 50) + "\n")
+
 		for _, exp := range profile.Experience {
-			sb.WriteString(fmt.Sprintf("\n%s at %s\n", exp.Position, exp.Company))
-			sb.WriteString(fmt.Sprintf("  %s - %s\n", exp.StartDate, exp.EndDate))
+			fmt.Fprintf(&sb, "\n%s at %s\n", exp.Position, exp.Company)
+			fmt.Fprintf(&sb, "  %s - %s\n", exp.StartDate, exp.EndDate)
+
 			if exp.Description != "" {
-				sb.WriteString(fmt.Sprintf("  %s\n", exp.Description))
+				fmt.Fprintf(&sb, "  %s\n", exp.Description)
 			}
 		}
+
 		sb.WriteString("\n")
 	}
 
@@ -280,10 +308,12 @@ func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatc
 	if len(profile.Education) > 0 {
 		sb.WriteString("EDUCATION\n")
 		sb.WriteString(strings.Repeat("-", 50) + "\n")
+
 		for _, edu := range profile.Education {
-			sb.WriteString(fmt.Sprintf("\n%s in %s\n", edu.Degree, edu.FieldOfStudy))
-			sb.WriteString(fmt.Sprintf("  %s, %s - %s\n", edu.Institution, edu.StartDate, edu.EndDate))
+			fmt.Fprintf(&sb, "\n%s in %s\n", edu.Degree, edu.FieldOfStudy)
+			fmt.Fprintf(&sb, "  %s, %s - %s\n", edu.Institution, edu.StartDate, edu.EndDate)
 		}
+
 		sb.WriteString("\n")
 	}
 
@@ -294,32 +324,38 @@ func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatc
 	// Matched skills
 	if len(matchResult.MatchedSkills) > 0 {
 		sb.WriteString("\nMatched Skills:\n")
+
 		for _, skill := range matchResult.MatchedSkills {
 			proficiency := skill.Proficiency
 			if proficiency == "" {
 				proficiency = "Proficient"
 			}
-			sb.WriteString(fmt.Sprintf("  - %s (%s, %d years)\n", skill.SkillName, proficiency, skill.YearsExperience))
+
+			fmt.Fprintf(&sb, "  - %s (%s, %d years)\n", skill.SkillName, proficiency, skill.YearsExperience)
 		}
 	}
 
 	// Other custom skills from profile
 	if len(profile.CustomSkills) > len(matchResult.MatchedSkills) {
 		sb.WriteString("\nOther Skills:\n")
+
 		matchedSkillNames := make(map[string]bool)
 		for _, skill := range matchResult.MatchedSkills {
 			matchedSkillNames[skill.SkillName] = true
 		}
+
 		for _, skill := range profile.CustomSkills {
 			if skill.DetectionOnly {
 				continue
 			}
+
 			if !matchedSkillNames[skill.Name] {
 				proficiency := skill.Proficiency
 				if proficiency == "" {
 					proficiency = "Proficient"
 				}
-				sb.WriteString(fmt.Sprintf("  - %s (%s, %d years)\n", skill.Name, proficiency, skill.YearsExperience))
+
+				fmt.Fprintf(&sb, "  - %s (%s, %d years)\n", skill.Name, proficiency, skill.YearsExperience)
 			}
 		}
 	}
@@ -327,8 +363,9 @@ func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatc
 	// If includeUnmatched, show unmatched keywords as potential skills
 	if includeUnmatched && len(matchResult.UnmatchedKeywords) > 0 {
 		sb.WriteString("\nPotential Skills to Add:\n")
+
 		for _, kw := range matchResult.UnmatchedKeywords {
-			sb.WriteString(fmt.Sprintf("  - %s\n", kw))
+			fmt.Fprintf(&sb, "  - %s\n", kw)
 		}
 	}
 
@@ -337,10 +374,11 @@ func (s *Service) GenerateResume(profileID int, keywords []string, includeUnmatc
 	return sb.String(), nil
 }
 
-// ProcessJobOffer processes a job offer: extracts keywords, matches to profile, and generates resume
+// ProcessJobOffer processes a job offer: extracts keywords, matches to profile, and generates resume.
 func (s *Service) ProcessJobOffer(profileID int, jobOffer *models.JobOffer) (*models.MatchResponse, string, error) {
 	// Save job offer to SQLite
-	if err := s.repo.SaveJobOffer(jobOffer); err != nil {
+	err := s.repo.SaveJobOffer(jobOffer)
+	if err != nil {
 		return nil, "", fmt.Errorf("failed to save job offer: %w", err)
 	}
 
@@ -348,7 +386,8 @@ func (s *Service) ProcessJobOffer(profileID int, jobOffer *models.JobOffer) (*mo
 	keywords := s.extractor.ExtractTechnicalKeywords(jobOffer.Description+" "+jobOffer.Requirements, s.dbSkillNames())
 
 	// Save keywords
-	if err := s.repo.SaveKeywords(jobOffer.ID, keywords); err != nil {
+	err = s.repo.SaveKeywords(jobOffer.ID, keywords)
+	if err != nil {
 		return nil, "", fmt.Errorf("failed to save keywords: %w", err)
 	}
 
@@ -367,15 +406,17 @@ func (s *Service) ProcessJobOffer(profileID int, jobOffer *models.JobOffer) (*mo
 	return matchResult, resumeContent, nil
 }
 
-// SaveResume saves a resume
+// SaveResume saves a resume.
 func (s *Service) SaveResume(resume *models.Resume) error {
-	if err := s.repo.SaveResume(resume); err != nil {
+	err := s.repo.SaveResume(resume)
+	if err != nil {
 		return fmt.Errorf("failed to save resume: %w", err)
 	}
+
 	return nil
 }
 
-// GetAllProfiles returns all profiles
+// GetAllProfiles returns all profiles.
 func (s *Service) GetAllProfiles() ([]*models.Profile, error) {
 	return s.repo.GetAllProfiles()
 }
@@ -432,12 +473,12 @@ func (s *Service) UpdateSingleProfile(profile *models.Profile) error {
 	return wrapRepoOp("failed to update profile", s.repo.UpdateProfile(profile))
 }
 
-// GetProfileSkills returns all custom skills for a profile
+// GetProfileSkills returns all custom skills for a profile.
 func (s *Service) GetProfileSkills(profileID int) ([]models.CustomSkill, error) {
 	return s.repo.GetProfileCustomSkills(profileID)
 }
 
-// GetAllSkills returns all skills from the SQL database
+// GetAllSkills returns all skills from the SQL database.
 func (s *Service) GetAllSkills() ([]models.SkillWithDetails, error) {
 	if s.sqlRepo == nil {
 		// Return empty array if SQL repository is not configured
@@ -446,6 +487,7 @@ func (s *Service) GetAllSkills() ([]models.SkillWithDetails, error) {
 
 	// Create skill repository
 	skillRepo := repository.NewSkillSQLRepository(s.sqlRepo.DB())
+
 	skills, err := skillRepo.GetAllSkills()
 	if err != nil {
 		return nil, err
@@ -458,15 +500,16 @@ func (s *Service) GetAllSkills() ([]models.SkillWithDetails, error) {
 			result[i] = *skill
 		}
 	}
+
 	return result, nil
 }
 
-// CreateProfile creates a new profile in SQLite
+// CreateProfile creates a new profile in SQLite.
 func (s *Service) CreateProfile(profile *models.Profile) error {
 	return wrapRepoOp("failed to create profile", s.repo.CreateProfile(profile))
 }
 
-// UpdateProfile updates a profile in SQLite
+// UpdateProfile updates a profile in SQLite.
 func (s *Service) UpdateProfile(profile *models.Profile) error {
 	return wrapRepoOp("failed to update profile", s.repo.UpdateProfile(profile))
 }
@@ -694,20 +737,6 @@ func (s *Service) ExportResume(req *models.ExportRequest) (*models.ExportRespons
 
 // dbSkillNames returns all skill names from the SQL dictionary.
 // Returns an empty slice when no SQL repository is configured.
-func (s *Service) dbSkillNames() []string {
-	skills, err := s.GetAllSkills()
-	if err != nil {
-		return nil
-	}
-
-	names := make([]string, len(skills))
-
-	for i, skill := range skills {
-		names[i] = skill.Name
-	}
-
-	return names
-}
 
 // writeExperienceSection writes the EXPERIENCE section.
 func writeExperienceSection(builder *strings.Builder, experiences []models.ProfileExperience) {
@@ -876,6 +905,480 @@ func writeSkillRefs(builder *strings.Builder, skills []models.SkillRef) {
 }
 
 // customSkillNames returns the names of a profile's custom skills.
+
+// --- Resume generation: templates, picture, document rendering ---.
+
+const (
+	filePerm = 0o600 // private file permissions for stored uploads
+	dirPerm  = 0o750 // private directory permissions for stored uploads
+)
+
+// ErrTemplateRequired is returned when a docx generation is requested
+// without a template.
+const (
+	formatDocx = "docx"
+	formatHTML = "html"
+)
+
+// ErrTemplateRequired is returned when a docx generation is requested without a template.
+var ErrTemplateRequired = errors.New("template_id is required for docx format")
+
+// errNotDocx is returned when an uploaded template is not a .docx file.
+var errNotDocx = errors.New("not a .docx file")
+
+// errTemplateNotFound is returned when the requested template ID does not exist.
+var errTemplateNotFound = errors.New("template not found")
+
+// errUnsupportedFormat is returned for unknown resume formats.
+var errUnsupportedFormat = errors.New("unsupported format")
+
+// errNoDocumentPart is returned when a .docx has no word/document.xml part.
+var errNoDocumentPart = errors.New("word/document.xml not found")
+
+// sanitizeFilename keeps generated file names safe.
+func sanitizeFilename(name string) string {
+	var builder strings.Builder
+
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+			builder.WriteRune(r)
+		default:
+			builder.WriteRune('-')
+		}
+	}
+
+	out := builder.String()
+	if out == "" || out == "-" {
+		return "file"
+	}
+
+	return out
+}
+
+// ListTemplates returns all uploaded resume templates.
+func (s *Service) ListTemplates() ([]models.Template, error) {
+	templates, err := s.repo.ListTemplates()
+	if err != nil {
+		return nil, fmt.Errorf("failed to list templates: %w", err)
+	}
+
+	return templates, nil
+}
+
+// CreateTemplate stores an uploaded .docx template on disk and in SQLite.
+func (s *Service) CreateTemplate(name string, content []byte) (*models.Template, error) {
+	if len(content) < 4 || string(content[:4]) != "PK\x03\x04" {
+		return nil, errNotDocx
+	}
+
+	template := &models.Template{
+		Name:   name,
+		Format: "docx",
+	}
+
+	err := s.repo.CreateTemplate(template)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create template: %w", err)
+	}
+
+	fileName := fmt.Sprintf("%d_%s.docx", template.ID, sanitizeFilename(name))
+	filePath := filepath.Join(s.dataDir, "templates", fileName)
+
+	err = os.MkdirAll(filepath.Dir(filePath), dirPerm)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create templates dir: %w", err)
+	}
+
+	err = os.WriteFile(filePath, content, filePerm)
+	if err != nil {
+		return nil, fmt.Errorf("failed to write template file: %w", err)
+	}
+
+	// Count placeholder tags in the template for metadata.
+	tagCount := 0
+
+	doc, docErr := readDocxDocument(filePath)
+	if docErr == nil {
+		tagCount = resume.CountTags(doc)
+	}
+
+	template.FilePath = filePath
+	template.TagCount = tagCount
+
+	// Persist the resolved file path and tag count.
+	err = s.repo.UpdateTemplateFile(template.ID, filePath, tagCount)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update template file: %w", err)
+	}
+
+	return template, nil
+}
+
+// DeleteTemplate removes a template row and its file.
+func (s *Service) DeleteTemplate(templateID int) error {
+	templates, err := s.repo.ListTemplates()
+	if err != nil {
+		return fmt.Errorf("failed to list templates: %w", err)
+	}
+
+	var filePath string
+
+	for _, tpl := range templates {
+		if tpl.ID == templateID {
+			filePath = tpl.FilePath
+
+			break
+		}
+	}
+
+	err = s.repo.DeleteTemplate(templateID)
+	if err != nil {
+		return fmt.Errorf("failed to delete template: %w", err)
+	}
+
+	if filePath != "" {
+		_ = os.Remove(filePath)
+	}
+
+	return nil
+}
+
+// UploadProfilePicture stores the profile picture and returns its path.
+func (s *Service) UploadProfilePicture(profileID int, content []byte, ext string) (string, error) {
+	fileName := fmt.Sprintf("profile-%d.%s", profileID, ext)
+	filePath := filepath.Join(s.dataDir, "pictures", fileName)
+
+	err := os.MkdirAll(filepath.Dir(filePath), dirPerm)
+	if err != nil {
+		return "", fmt.Errorf("failed to create pictures dir: %w", err)
+	}
+
+	err = os.WriteFile(filePath, content, filePerm)
+	if err != nil {
+		return "", fmt.Errorf("failed to write picture: %w", err)
+	}
+
+	err = s.repo.SetProfilePicture(profileID, filePath)
+	if err != nil {
+		return "", fmt.Errorf("failed to set profile picture: %w", err)
+	}
+
+	return filePath, nil
+}
+
+// ProfilePicturePath returns the stored picture path for a profile.
+func (s *Service) ProfilePicturePath(profileID int) (string, error) {
+	path, err := s.repo.GetProfilePicture(profileID)
+	if err != nil {
+		return "", fmt.Errorf("failed to get profile picture: %w", err)
+	}
+
+	return path, nil
+}
+
+// ListResumes returns generated resumes for a profile.
+func (s *Service) ListResumes(profileID int) ([]models.Resume, error) {
+	resumes, err := s.repo.ListResumes(profileID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list resumes: %w", err)
+	}
+
+	return resumes, nil
+}
+
+// GetResume returns a generated resume by ID.
+func (s *Service) GetResume(resumeID int) (*models.Resume, error) {
+	resumeRecord, err := s.repo.GetResume(resumeID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get resume: %w", err)
+	}
+
+	return resumeRecord, nil
+}
+
+// GenerateResumeDocument renders a resume from a template (docx) or as HTML,
+// persists it and returns the resume record with the file content and the HTTP
+// content type.
+func (s *Service) GenerateResumeDocument(req *models.ResumeGenerationRequest) (*models.Resume, []byte, string, error) {
+	profile, err := s.repo.GetProfile(req.ProfileID)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("failed to get profile: %w", err)
+	}
+
+	format := strings.ToLower(req.Format)
+	if format == "" {
+		if req.TemplateID > 0 {
+			format = formatDocx
+		} else {
+			format = formatHTML
+		}
+	}
+
+	data := buildResumeData(profile, req.Keywords)
+
+	// Attach the profile picture if one is set.
+	attachProfilePicture(s, profile.ID, &data)
+
+	content, contentType, ext, err := s.renderDocument(format, req, data)
+	if err != nil {
+		return nil, nil, "", err
+	}
+
+	filename := fmt.Sprintf("resume-%d-%d.%s", profile.ID, time.Now().Unix(), ext)
+	filePath := filepath.Join(s.outputDir, filename)
+
+	err = os.MkdirAll(s.outputDir, dirPerm)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("failed to create output dir: %w", err)
+	}
+
+	err = os.WriteFile(filePath, content, filePerm)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("failed to write resume file: %w", err)
+	}
+
+	resumeRecord := &models.Resume{
+		ProfileID:  profile.ID,
+		JobOfferID: req.JobOfferID,
+		Content:    fmt.Sprintf("%s %s - %s", profile.Name, profile.FamilyName, filename),
+		Format:     format,
+		Filename:   filename,
+		FilePath:   filePath,
+	}
+
+	err = s.repo.SaveResume(resumeRecord)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("failed to save resume: %w", err)
+	}
+
+	return resumeRecord, content, contentType, nil
+}
+
+// attachProfilePicture loads the stored profile picture into the render data.
+func attachProfilePicture(s *Service, profileID int, data *resume.Data) {
+	picturePath, err := s.repo.GetProfilePicture(profileID)
+	if err != nil || picturePath == "" {
+		return
+	}
+
+	picture, err := os.ReadFile(picturePath) //nolint:gosec // path comes from our own DB
+	if err != nil {
+		return
+	}
+
+	data.Picture = picture
+	data.PictureExt = strings.TrimPrefix(filepath.Ext(picturePath), ".")
+}
+
+// renderDocument renders the resume in the requested format and returns the
+// file content, HTTP content type and file extension.
+func (s *Service) renderDocument(
+	format string,
+	req *models.ResumeGenerationRequest,
+	data resume.Data,
+) ([]byte, string, string, error) {
+	switch format {
+	case formatDocx:
+		return s.renderDocx(req.TemplateID, data)
+	case formatHTML:
+		return renderHTMLDoc(data)
+	default:
+		return nil, "", "", fmt.Errorf("%w: %s", errUnsupportedFormat, format)
+	}
+}
+
+// renderDocx renders the resume from an uploaded .docx template.
+func (s *Service) renderDocx(templateID int, data resume.Data) ([]byte, string, string, error) {
+	if templateID == 0 {
+		return nil, "", "", ErrTemplateRequired
+	}
+
+	templates, err := s.repo.ListTemplates()
+	if err != nil {
+		return nil, "", "", fmt.Errorf("failed to list templates: %w", err)
+	}
+
+	var tpl *models.Template
+
+	for i := range templates {
+		if templates[i].ID == templateID {
+			tpl = &templates[i]
+
+			break
+		}
+	}
+
+	if tpl == nil {
+		return nil, "", "", fmt.Errorf("%w: %d", errTemplateNotFound, templateID)
+	}
+
+	buf := new(bytes.Buffer)
+
+	err = resume.RenderDocx(tpl.FilePath, data, buf)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("failed to render docx: %w", err)
+	}
+
+	contentType := "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+	return buf.Bytes(), contentType, formatDocx, nil
+}
+
+// renderHTMLDoc renders the resume as a standalone HTML document.
+func renderHTMLDoc(data resume.Data) ([]byte, string, string, error) {
+	buf := new(bytes.Buffer)
+
+	err := resume.RenderHTML(data, buf)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("failed to render html: %w", err)
+	}
+
+	return buf.Bytes(), "text/html; charset=utf-8", formatHTML, nil
+}
+
+// buildResumeData assembles renderer input from a profile; skills matching the
+// offer keywords are flagged Matched (bold + first in lists).
+func buildResumeData(profile *models.Profile, keywords []string) resume.Data {
+	data := resume.Data{
+		Name:       profile.Name,
+		FamilyName: profile.FamilyName,
+		Email:      profile.Email,
+		Phone:      profile.Phone,
+	}
+
+	for _, ps := range profile.Skills {
+		data.Skills = append(data.Skills, resume.Skill{Name: ps.SkillName, Matched: skillMatches(ps.SkillName, keywords)})
+	}
+
+	for _, cs := range profile.CustomSkills {
+		if cs.DetectionOnly {
+			continue
+		}
+
+		data.Skills = append(data.Skills, resume.Skill{Name: cs.Name, Matched: skillMatches(cs.Name, keywords)})
+	}
+
+	for _, exp := range profile.Experience {
+		data.Experience = append(data.Experience, resume.Section{
+			Title:       exp.Position,
+			Subtitle:    exp.Company,
+			Dates:       experienceDates(exp),
+			Description: exp.Description,
+			Skills:      skillRefsToResume(exp.Skills, keywords),
+		})
+	}
+
+	for _, edu := range profile.Education {
+		data.Education = append(data.Education, resume.Section{
+			Title:    edu.Degree,
+			Subtitle: edu.Institution,
+			Dates:    dateRange(edu.StartDate, edu.EndDate),
+			Skills:   skillRefsToResume(edu.Skills, keywords),
+		})
+	}
+
+	for _, proj := range profile.Projects {
+		data.Projects = append(data.Projects, resume.Section{
+			Title:       proj.Name,
+			Description: proj.Description,
+			Dates:       dateRange(proj.StartDate, proj.EndDate),
+			Skills:      skillRefsToResume(proj.Skills, keywords),
+		})
+	}
+
+	return data
+}
+
+func skillRefsToResume(refs []models.SkillRef, keywords []string) []resume.Skill {
+	skills := make([]resume.Skill, 0, len(refs))
+	for _, ref := range refs {
+		skills = append(skills, resume.Skill{Name: ref.Name, Matched: skillMatches(ref.Name, keywords)})
+	}
+
+	return skills
+}
+
+// skillMatches reports whether a skill name appears in the offer keywords
+// (case-insensitive substring).
+func skillMatches(name string, keywords []string) bool {
+	lower := strings.ToLower(name)
+	for _, kw := range keywords {
+		if strings.Contains(strings.ToLower(kw), lower) || strings.Contains(lower, strings.ToLower(kw)) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func experienceDates(exp models.ProfileExperience) string {
+	end := exp.EndDate
+	if exp.Current {
+		end = "present"
+	}
+
+	return dateRange(exp.StartDate, end)
+}
+
+func dateRange(start, end string) string {
+	switch {
+	case start != "" && end != "":
+		return start + " - " + end
+	case start != "":
+		return start
+	case end != "":
+		return end
+	default:
+		return ""
+	}
+}
+
+// readDocxDocument extracts word/document.xml from a .docx file.
+func readDocxDocument(path string) (string, error) {
+	zipReader, err := zip.OpenReader(path)
+	if err != nil {
+		return "", fmt.Errorf("failed to open docx: %w", err)
+	}
+
+	defer func() { _ = zipReader.Close() }()
+
+	for _, file := range zipReader.File {
+		if file.Name == "word/document.xml" {
+			readCloser, err := file.Open()
+			if err != nil {
+				return "", fmt.Errorf("failed to open document part: %w", err)
+			}
+
+			defer func() { _ = readCloser.Close() }()
+
+			content, err := io.ReadAll(readCloser)
+			if err != nil {
+				return "", fmt.Errorf("failed to read document part: %w", err)
+			}
+
+			return string(content), nil
+		}
+	}
+
+	return "", errNoDocumentPart
+}
+
+func (s *Service) dbSkillNames() []string {
+	skills, err := s.GetAllSkills()
+	if err != nil {
+		return nil
+	}
+
+	names := make([]string, len(skills))
+
+	for i, skill := range skills {
+		names[i] = skill.Name
+	}
+
+	return names
+}
+
 func (s *Service) customSkillNames(profileID int) []string {
 	skills, err := s.repo.GetProfileCustomSkills(profileID)
 	if err != nil {

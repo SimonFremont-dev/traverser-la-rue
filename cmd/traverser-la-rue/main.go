@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -66,7 +67,7 @@ func main() {
 	}
 
 	// Initialize service
-	svc := service.NewService(sqliteRepo, sqlRepo)
+	svc := service.NewServiceWithStorage(sqliteRepo, sqlRepo, filepath.Dir(cfg.SQLitePath), "output")
 
 	// Initialize handlers
 	handlers := api.NewHandlers(svc)
