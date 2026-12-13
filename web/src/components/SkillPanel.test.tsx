@@ -71,7 +71,7 @@ test("shows already-linked skills with a remove button and a close button", asyn
 });
 
 test("typing in the search input shows a dropdown with matching skills", async () => {
-  stubFetch((url) => {
+  const fetchMock = stubFetch((url) => {
     if (url.includes("/api/skills")) {
       return ALL_SKILLS;
     }
@@ -85,8 +85,12 @@ test("typing in the search input shows a dropdown with matching skills", async (
       onChanged={vi.fn()}
     />,
   );
-  // Wait for the skills dictionary to load
-  await screen.findByText("Docker");
+  // Wait for the skills to load
+  await waitFor(() =>
+    expect(
+      fetchMock.mock.calls.some(([url]) => url.includes("/api/skills")),
+    ).toBe(true),
+  );
 
   const searchInput = screen.getByLabelText(/search skills/i);
   fireEvent.change(searchInput, { target: { value: "go" } });
@@ -116,7 +120,11 @@ test("clicking a dropdown item links the skill and clears the search", async () 
       onChanged={onChanged}
     />,
   );
-  await screen.findByText("Docker");
+  await waitFor(() =>
+    expect(
+      fetchMock.mock.calls.some(([url]) => url.includes("/api/skills")),
+    ).toBe(true),
+  );
 
   const searchInput = screen.getByLabelText(/search skills/i);
   fireEvent.change(searchInput, { target: { value: "kube" } });
@@ -141,8 +149,8 @@ test("clicking a dropdown item links the skill and clears the search", async () 
   expect((searchInput as HTMLInputElement).value).toBe("");
 });
 
-test("dropdown does not appear when the query has no matches", async () => {
-  stubFetch((url) => {
+test("dropdown shows only the custom-skill option when the query has no matches", async () => {
+  const fetchMock = stubFetch((url) => {
     if (url.includes("/api/skills")) {
       return ALL_SKILLS;
     }
@@ -156,48 +164,19 @@ test("dropdown does not appear when the query has no matches", async () => {
       onChanged={vi.fn()}
     />,
   );
-  await screen.findByText("Docker");
+  await waitFor(() =>
+    expect(
+      fetchMock.mock.calls.some(([url]) => url.includes("/api/skills")),
+    ).toBe(true),
+  );
 
   fireEvent.change(screen.getByLabelText(/search skills/i), {
     target: { value: "zzzzz" },
   });
-  expect(screen.queryByRole("listbox")).toBeNull();
-});
-
-test("clicking add on a db skill in the dictionary links it to the selected item", async () => {
-  const fetchMock = stubFetch((url) => {
-    if (url.includes("/api/skills")) {
-      return { skills: [{ name: "Kubernetes" }] };
-    }
-    return {};
-  });
-  const onChanged = vi.fn();
-  render(
-    <SkillPanel
-      profileId={1}
-      selected={selected}
-      onClose={vi.fn()}
-      onChanged={onChanged}
-    />,
-  );
-  const addButton = await screen.findByRole("button", { name: /add/i });
-  fireEvent.click(addButton);
-  await waitFor(() => {
-    const linkCall = fetchMock.mock.calls.find(
-      ([url, init]) =>
-        url === "/api/profiles/1/experiences/10/skills" &&
-        (init as RequestInit).method === "POST",
-    );
-    expect(linkCall).toBeTruthy();
-    expect(
-      JSON.parse(
-        String(
-          (linkCall as unknown[])[1] && (linkCall![1] as RequestInit).body,
-        ),
-      ),
-    ).toEqual(expect.objectContaining({ skill_name: "Kubernetes" }));
-  });
-  expect(onChanged).toHaveBeenCalled();
+  const dropdown = await screen.findByRole("listbox");
+  const options = within(dropdown).getAllByRole("option");
+  expect(options).toHaveLength(1);
+  expect(options[0].textContent).toContain("zzzzz");
 });
 
 test("remove unlinks the skill from the selected item", async () => {
@@ -223,7 +202,7 @@ test("remove unlinks the skill from the selected item", async () => {
   });
 });
 
-test("creating a custom skill posts to custom-skills and links it", async () => {
+test("selecting the custom-skill option in the dropdown creates and links it", async () => {
   const fetchMock = stubFetch((url, init) => {
     if (url === "/api/skills") {
       return { skills: [] };
@@ -242,10 +221,19 @@ test("creating a custom skill posts to custom-skills and links it", async () => 
       onChanged={onChanged}
     />,
   );
-  fireEvent.change(screen.getByLabelText(/new custom skill/i), {
-    target: { value: "Rust" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: /create custom skill/i }));
+  await waitFor(() =>
+    expect(
+      fetchMock.mock.calls.some(([url]) => url.includes("/api/skills")),
+    ).toBe(true),
+  );
+
+  const searchInput = screen.getByLabelText(/search skills/i);
+  fireEvent.change(searchInput, { target: { value: "Rust" } });
+
+  const dropdown = await screen.findByRole("listbox");
+  const customOption = within(dropdown).getByText(/create custom skill/i);
+  fireEvent.click(customOption);
+
   await waitFor(() => {
     const createCall = fetchMock.mock.calls.find(
       ([url, init]) =>
@@ -262,4 +250,6 @@ test("creating a custom skill posts to custom-skills and links it", async () => 
     ).toBe(true);
   });
   expect(onChanged).toHaveBeenCalled();
+  // Search input should be cleared after selecting
+  expect((searchInput as HTMLInputElement).value).toBe("");
 });

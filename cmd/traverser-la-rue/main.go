@@ -13,6 +13,7 @@ import (
 	"github.com/SimonFremont-dev/traverser-la-rue/internal/config"
 	"github.com/SimonFremont-dev/traverser-la-rue/internal/repository"
 	"github.com/SimonFremont-dev/traverser-la-rue/internal/service"
+	"github.com/SimonFremont-dev/traverser-la-rue/internal/sync"
 	"github.com/gorilla/mux"
 )
 
@@ -45,6 +46,23 @@ func main() {
 		} else {
 			log.Println("SQL migrations applied successfully")
 		}
+
+		// Sync official skill dictionaries on startup if enabled
+		if cfg.SkillSync.OnStartup {
+			providers := sync.BuildProviders(cfg.SkillSync)
+			if len(providers) == 0 {
+				log.Println("skill sync: no providers enabled")
+			} else {
+				skillRepo := repository.NewSkillSQLRepository(sqlRepo.DB())
+				syncSvc := sync.NewSkillSyncService(sync.NewSQLRepoAdapter(skillRepo), providers, false)
+				_, syncErr := syncSvc.SyncAll(context.Background())
+				if syncErr != nil {
+					log.Printf("Warning: skill sync failed: %v", syncErr)
+				}
+			}
+		}
+	} else {
+		log.Println("skill sync skipped (no SQL database configured)")
 	}
 
 	// Initialize service

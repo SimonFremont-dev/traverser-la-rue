@@ -52,7 +52,6 @@ export function SkillPanel({
 }) {
   const [query, setQuery] = useState("");
   const [allSkills, setAllSkills] = useState<DbSkill[]>([]);
-  const [customName, setCustomName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -120,24 +119,30 @@ export function SkillPanel({
   const removeSkill = (skillId: number) =>
     run(() => unlinkSkill(profileId, kind, item.id, skillId));
 
-  const createCustomSkill = () =>
+  const createCustomSkill = (name: string) =>
     run(async () => {
-      const name = customName.trim();
-      if (!name) {
+      const trimmed = name.trim();
+      if (!trimmed) {
         throw new Error("Please enter a skill name");
       }
-      const created = await api.createCustomSkill(profileId, { name });
+      const created = await api.createCustomSkill(profileId, { name: trimmed });
       await linkSkill(profileId, kind, item.id, {
         custom_skill_id: created.id,
-        skill_name: name,
+        skill_name: trimmed,
       });
-      setCustomName("");
     });
 
   const handleAddFromDropdown = (skill: DbSkill) => {
     setQuery("");
     setDropdownOpen(false);
     void addSkill(skill);
+  };
+
+  const handleCreateCustomFromDropdown = () => {
+    const name = query.trim();
+    setQuery("");
+    setDropdownOpen(false);
+    void createCustomSkill(name);
   };
 
   return (
@@ -179,7 +184,7 @@ export function SkillPanel({
               }
             }}
           />
-          {dropdownOpen && filteredSkills.length > 0 && (
+          {dropdownOpen && query.trim() && (
             <ul className="skill-dropdown" role="listbox">
               {filteredSkills.map((skill) => (
                 <li key={skill.name} role="option" aria-selected="false">
@@ -193,6 +198,21 @@ export function SkillPanel({
                   </button>
                 </li>
               ))}
+              <li
+                key="__custom__"
+                role="option"
+                aria-selected="false"
+                className="skill-dropdown-custom"
+              >
+                <button
+                  type="button"
+                  className="skill-dropdown-item skill-dropdown-item-custom"
+                  onClick={handleCreateCustomFromDropdown}
+                  disabled={busy}
+                >
+                  Create custom skill: &ldquo;{query.trim()}&rdquo;
+                </button>
+              </li>
             </ul>
           )}
         </div>
@@ -222,46 +242,6 @@ export function SkillPanel({
           ))}
         </ul>
       )}
-
-      <h3>Skills dictionary ({allSkills.length})</h3>
-      {allSkills.length === 0 ? (
-        <p className="empty-note">No skills found.</p>
-      ) : (
-        <ul className="db-skills">
-          {allSkills.map((skill) => (
-            <li key={skill.name} className="db-skill">
-              <span>{skill.name}</span>
-              <button
-                onClick={() => void addSkill(skill)}
-                className="btn btn-success btn-sm"
-                disabled={busy}
-              >
-                Add
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="input-group">
-        <label htmlFor="custom-skill-name">New custom skill:</label>
-        <div className="inline-actions">
-          <input
-            type="text"
-            id="custom-skill-name"
-            placeholder="e.g. Proprietary tool"
-            value={customName}
-            onChange={(e) => setCustomName(e.target.value)}
-          />
-          <button
-            onClick={() => void createCustomSkill()}
-            className="btn btn-success btn-sm"
-            disabled={busy}
-          >
-            Create Custom Skill
-          </button>
-        </div>
-      </div>
     </aside>
   );
 }

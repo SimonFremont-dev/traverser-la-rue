@@ -745,3 +745,14 @@ footer {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.skill-dropdown-custom {
+  border-top: 1px solid var(--color-border);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.skill-dropdown-item-custom {
+  color: var(--color-primary, #2563eb);
+  font-style: italic;
+}

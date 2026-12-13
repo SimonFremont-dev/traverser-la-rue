@@ -7,7 +7,8 @@
 -- Official sources (used for matching)
 INSERT INTO source (name, description, is_official) VALUES
     ('ESCO', 'European Skills/Competences, Qualifications and Occupations taxonomy', TRUE),
-    ('O*NET', 'US Occupational Information Network taxonomy', TRUE)
+    ('O*NET', 'US Occupational Information Network taxonomy', TRUE),
+    ('ROME', 'French ROME 4.0 repertoire (France Travail) - metiers et competences', TRUE)
 ON CONFLICT (name) DO NOTHING;
 
 -- Personal/unofficial sources

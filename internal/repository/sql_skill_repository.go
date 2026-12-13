@@ -1,12 +1,20 @@
 package repository
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/SimonFremont-dev/traverser-la-rue/internal/models"
 )
+
+// errSourceNotFound is returned when a source name is not in the database.
+var errSourceNotFound = errors.New("source not found")
+
+// errTypeNotFound is returned when a type name is not in the database.
+var errTypeNotFound = errors.New("type not found")
 
 // SkillSQLRepository handles skill dictionary operations in SQL database
 type SkillSQLRepository struct {
@@ -22,21 +30,29 @@ func NewSkillSQLRepository(db *sql.DB) *SkillSQLRepository {
 func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 	var sources []*models.Source
 
-	rows, err := r.db.Query(
-		`SELECT id, name, description, is_official, created_at, updated_at
+	rows, err := r.db.QueryContext(context.Background(),
+		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
 		 FROM source ORDER BY name`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get sources: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
 		s := &models.Source{}
+		var lastSynced, upstream sql.NullString
 		if err := rows.Scan(
 			&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
+			&lastSynced, &upstream,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan source: %w", err)
+		}
+		if lastSynced.Valid {
+			s.LastSyncedAt = &lastSynced.String
+		}
+		if upstream.Valid {
+			s.UpstreamVersion = &upstream.String
 		}
 		sources = append(sources, s)
 	}
@@ -47,19 +63,28 @@ func (r *SkillSQLRepository) GetAllSources() ([]*models.Source, error) {
 // GetSourceByName returns a source by name
 func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error) {
 	s := &models.Source{}
+	var lastSynced, upstream sql.NullString
 	err := r.db.QueryRow(
-		`SELECT id, name, description, is_official, created_at, updated_at
+		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
 		 FROM source WHERE LOWER(name) = LOWER($1)`,
 		name,
 	).Scan(
 		&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
+		&lastSynced, &upstream,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("source not found: %s", name)
 		}
 		return nil, fmt.Errorf("failed to get source: %w", err)
 	}
+	if lastSynced.Valid {
+		s.LastSyncedAt = &lastSynced.String
+	}
+	if upstream.Valid {
+		s.UpstreamVersion = &upstream.String
+	}
+
 	return s, nil
 }
 
@@ -67,21 +92,29 @@ func (r *SkillSQLRepository) GetSourceByName(name string) (*models.Source, error
 func (r *SkillSQLRepository) GetOfficialSources() ([]*models.Source, error) {
 	var sources []*models.Source
 
-	rows, err := r.db.Query(
-		`SELECT id, name, description, is_official, created_at, updated_at
+	rows, err := r.db.QueryContext(context.Background(),
+		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
 		 FROM source WHERE is_official = TRUE ORDER BY name`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get official sources: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
 		s := &models.Source{}
+		var lastSynced, upstream sql.NullString
 		if err := rows.Scan(
 			&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
+			&lastSynced, &upstream,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan source: %w", err)
+		}
+		if lastSynced.Valid {
+			s.LastSyncedAt = &lastSynced.String
+		}
+		if upstream.Valid {
+			s.UpstreamVersion = &upstream.String
 		}
 		sources = append(sources, s)
 	}
@@ -93,14 +126,14 @@ func (r *SkillSQLRepository) GetOfficialSources() ([]*models.Source, error) {
 func (r *SkillSQLRepository) GetAllTypes() ([]*models.Type, error) {
 	var types []*models.Type
 
-	rows, err := r.db.Query(
+	rows, err := r.db.QueryContext(context.Background(),
 		`SELECT id, name, description, created_at
 		 FROM type ORDER BY name`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get types: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
 		t := &models.Type{}
@@ -126,7 +159,7 @@ func (r *SkillSQLRepository) GetTypeByName(name string) (*models.Type, error) {
 		&t.ID, &t.Name, &t.Description, &t.CreatedAt,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("type not found: %s", name)
 		}
 		return nil, fmt.Errorf("failed to get type: %w", err)
@@ -145,7 +178,7 @@ func (r *SkillSQLRepository) GetSkillByID(id int) (*models.Skill, error) {
 		&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description, &s.CreatedAt, &s.UpdatedAt,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("skill not found")
 		}
 		return nil, fmt.Errorf("failed to get skill: %w", err)
@@ -166,7 +199,7 @@ func (r *SkillSQLRepository) GetSkillByNameAndSource(name string, sourceName str
 		&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description, &s.CreatedAt, &s.UpdatedAt,
 	)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("skill not found: %s from %s", name, sourceName)
 		}
 		return nil, fmt.Errorf("failed to get skill: %w", err)
@@ -232,20 +265,21 @@ func (r *SkillSQLRepository) SearchSkills(filter *models.SkillFilter) ([]*models
 	}
 
 	// Execute query
-	rows, err := r.db.Query(query, args...)
+	rows, err := r.db.QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to search skills: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
 		s := &models.SkillWithDetails{}
-		if err := rows.Scan(
+		scanErr := rows.Scan(
 			&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description,
 			&s.CreatedAt, &s.UpdatedAt,
 			&s.Source.Name, &s.Source.Description, &s.Source.IsOfficial,
 			&s.Type.Name, &s.Type.Description,
-		); err != nil {
+		)
+		if scanErr != nil {
 			return nil, fmt.Errorf("failed to scan skill: %w", err)
 		}
 		skills = append(skills, s)
@@ -254,9 +288,43 @@ func (r *SkillSQLRepository) SearchSkills(filter *models.SkillFilter) ([]*models
 	return skills, nil
 }
 
-// GetAllSkills returns all skills
+// GetAllSkills returns all skills, deduplicated by name (case-insensitive).
+// When the same skill name exists in multiple sources, the official source
+// wins; among two official sources the earliest (lowest id) is kept.
 func (r *SkillSQLRepository) GetAllSkills() ([]*models.SkillWithDetails, error) {
-	return r.SearchSkills(&models.SkillFilter{})
+	rows, err := r.db.QueryContext(context.Background(), `
+		SELECT DISTINCT ON (LOWER(s.name))
+		       s.id, s.source_id, s.type_id, s.name, s.external_id, s.description,
+		       s.created_at, s.updated_at,
+		       src.name, src.description, src.is_official,
+		       t.name, t.description
+		FROM skill s
+		JOIN source src ON s.source_id = src.id
+		JOIN type t ON s.type_id = t.id
+		ORDER BY LOWER(s.name), src.is_official DESC, s.id`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get all skills: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var skills []*models.SkillWithDetails
+
+	for rows.Next() {
+		s := &models.SkillWithDetails{}
+		scanErr := rows.Scan(
+			&s.ID, &s.SourceID, &s.TypeID, &s.Name, &s.ExternalID, &s.Description,
+			&s.CreatedAt, &s.UpdatedAt,
+			&s.Source.Name, &s.Source.Description, &s.Source.IsOfficial,
+			&s.Type.Name, &s.Type.Description,
+		)
+		if scanErr != nil {
+			return nil, fmt.Errorf("failed to scan skill: %w", err)
+		}
+		skills = append(skills, s)
+	}
+
+	return skills, nil
 }
 
 // GetOfficialSkills returns all skills from official sources
@@ -345,11 +413,11 @@ func (r *SkillSQLRepository) FindSkillByKeyword(keyword string) ([]*models.Stand
 		ORDER BY src.is_official DESC, s.name
 	`
 
-	rows, err := r.db.Query(query, keyword)
+	rows, err := r.db.QueryContext(context.Background(), query, keyword)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query exact matches: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
 		s := &models.Skill{}
@@ -389,11 +457,11 @@ func (r *SkillSQLRepository) FindSkillByKeyword(keyword string) ([]*models.Stand
 			ORDER BY src.is_official DESC, LEVENSHTEIN(LOWER(s.name), LOWER($1)) LIMIT 10
 		`
 
-		rows, err := r.db.Query(query, "%"+keyword+"%", keyword)
+		rows, err := r.db.QueryContext(context.Background(), query, "%"+keyword+"%", keyword)
 		if err != nil {
 			return nil, fmt.Errorf("failed to query partial matches: %w", err)
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 
 		for rows.Next() {
 			s := &models.Skill{}
@@ -429,6 +497,81 @@ func (r *SkillSQLRepository) FindSkillByKeyword(keyword string) ([]*models.Stand
 	}
 
 	return results, nil
+}
+
+// UpdateSourceSyncMetadata records that a source was synced, setting
+// last_synced_at to now and storing the upstream version string.
+func (r *SkillSQLRepository) UpdateSourceSyncMetadata(sourceName, version string) error {
+	_, err := r.db.ExecContext(context.Background(),
+		`UPDATE source SET last_synced_at = CURRENT_TIMESTAMP, upstream_version = $1, updated_at = CURRENT_TIMESTAMP
+		 WHERE LOWER(name) = LOWER($2)`,
+		version, sourceName,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update source sync metadata: %w", err)
+	}
+
+	return nil
+}
+
+// GetSourceSyncMetadata returns a source with its sync metadata populated.
+func (r *SkillSQLRepository) GetSourceSyncMetadata(sourceName string) (*models.Source, error) {
+	s := &models.Source{}
+	var lastSynced, upstream sql.NullString
+	err := r.db.QueryRowContext(context.Background(),
+		`SELECT id, name, description, is_official, created_at, updated_at, last_synced_at, upstream_version
+		 FROM source WHERE LOWER(name) = LOWER($1)`,
+		sourceName,
+	).Scan(
+		&s.ID, &s.Name, &s.Description, &s.IsOfficial, &s.CreatedAt, &s.UpdatedAt,
+		&lastSynced, &upstream,
+	)
+	if lastSynced.Valid {
+		s.LastSyncedAt = &lastSynced.String
+	}
+	if upstream.Valid {
+		s.UpstreamVersion = &upstream.String
+	}
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("%w: %s", errSourceNotFound, sourceName)
+		}
+
+		return nil, fmt.Errorf("failed to get source sync metadata: %w", err)
+	}
+
+	return s, nil
+}
+
+// ResolveTypeID returns the type ID for a given type name.
+func (r *SkillSQLRepository) ResolveTypeID(typeName string) (int, error) {
+	var typeID int
+	err := r.db.QueryRowContext(context.Background(),
+		`SELECT id FROM type WHERE LOWER(name) = LOWER($1)`, typeName,
+	).Scan(&typeID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, fmt.Errorf("%w: %s", errTypeNotFound, typeName)
+		}
+
+		return 0, fmt.Errorf("failed to resolve type ID: %w", err)
+	}
+
+	return typeID, nil
+}
+
+// CountSkillsBySource returns the number of skills for a given source name.
+func (r *SkillSQLRepository) CountSkillsBySource(sourceName string) (int, error) {
+	var count int
+	err := r.db.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM skill s JOIN source src ON s.source_id = src.id WHERE LOWER(src.name) = LOWER($1)`,
+		sourceName,
+	).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("failed to count skills by source: %w", err)
+	}
+
+	return count, nil
 }
 
 // intSliceToString converts a slice of ints to a PostgreSQL array string
