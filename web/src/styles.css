@@ -32,8 +32,7 @@ body {
 }
 
 .container {
-  max-width: 1200px;
-  margin: 0 auto;
+  width: 100%;
   padding: 20px;
 }
 
@@ -489,7 +488,7 @@ footer {
 
 .app-layout {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr) 340px;
+  grid-template-columns: 2fr 2fr 1fr;
   gap: 20px;
   align-items: start;
 }
@@ -836,4 +835,21 @@ button.tag[draggable="false"] {
   border-radius: 4px;
   border: 1px solid #d1d5db;
   font-size: 0.9rem;
+}
+
+/* ---- orientation: stack panels in portrait, side-by-side in landscape ---- */
+
+@media (orientation: portrait) {
+  .app-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .job-offer-panel,
+  .skill-panel {
+    position: static;
+  }
+
+  .skill-panel {
+    max-height: none;
+  }
 }
