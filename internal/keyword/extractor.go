@@ -5,6 +5,10 @@ import (
 	"strings"
 )
 
+// matchThreshold is the minimum Levenshtein similarity (0.0-1.0) for a word
+// to be considered a match against a known technical keyword.
+const matchThreshold = 0.90
+
 // Extractor handles keyword extraction from text
 type Extractor struct {
 	categories map[string][]string
@@ -16,7 +20,7 @@ type Extractor struct {
 func NewExtractor(categories map[string][]string) *Extractor {
 	return &Extractor{
 		categories: categories,
-		minLength:  3,
+		minLength:  1,
 		maxLength:  30,
 	}
 }
@@ -59,20 +63,79 @@ func (e *Extractor) ExtractKeywords(text string) []string {
 }
 
 // ExtractTechnicalKeywords extracts technical keywords (skills, tools, etc.)
+// A word matches a known technical keyword when their Levenshtein similarity
+// is at least matchThreshold (90%).
 func (e *Extractor) ExtractTechnicalKeywords(text string) []string {
-	keywords := e.ExtractKeywords(text)
+	words := e.ExtractKeywords(text)
 
 	// Known technical keywords database
 	technicalKeywords := getTechnicalKeywords()
 
+	seen := make(map[string]bool)
 	var technical []string
-	for _, kw := range keywords {
-		if containsString(technicalKeywords, kw) {
-			technical = append(technical, kw)
+
+	for _, word := range words {
+		for _, techKeyword := range technicalKeywords {
+			if seen[techKeyword] {
+				continue
+			}
+
+			if levenshteinSimilarity(word, techKeyword) >= matchThreshold {
+				seen[techKeyword] = true
+
+				technical = append(technical, techKeyword)
+
+				break
+			}
 		}
 	}
 
 	return technical
+}
+
+// levenshteinSimilarity returns the similarity ratio between two strings
+// as 1 - (levenshteinDistance / max(len(strA), len(strB))), in the range [0, 1].
+func levenshteinSimilarity(strA, strB string) float64 {
+	maxLen := max(len(strA), len(strB))
+	if maxLen == 0 {
+		return 1.0
+	}
+
+	return 1.0 - float64(levenshteinDistance(strA, strB))/float64(maxLen)
+}
+
+// levenshteinDistance computes the Levenshtein edit distance between two strings.
+func levenshteinDistance(strA, strB string) int {
+	runesA := []rune(strA)
+	runesB := []rune(strB)
+
+	prev := make([]int, len(runesB)+1)
+	curr := make([]int, len(runesB)+1)
+
+	for col := range prev {
+		prev[col] = col
+	}
+
+	for i := 1; i <= len(runesA); i++ {
+		curr[0] = i
+
+		for col := 1; col <= len(runesB); col++ {
+			cost := 0
+			if runesA[i-1] != runesB[col-1] {
+				cost = 1
+			}
+
+			curr[col] = min(
+				prev[col]+1,      // deletion
+				curr[col-1]+1,    // insertion
+				prev[col-1]+cost, // substitution
+			)
+		}
+
+		prev, curr = curr, prev
+	}
+
+	return prev[len(runesB)]
 }
 
 // containsString checks if a string exists in a slice
@@ -152,6 +215,9 @@ func getTechnicalKeywords() []string {
 		"scalability", "performance", "security", "reliability",
 		"troubleshooting", "debugging", "optimization", "refactoring",
 		"reviewing", "mentoring", "documentation",
+
+		// Messaging & event streaming
+		"kafka", "rabbitmq", "nats", "activemq", "sqs", "sns", "event bus",
 
 		// Operating Systems
 		"linux", "unix", "windows", "macos", "ubuntu", "centos", "debian",
