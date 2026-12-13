@@ -18,6 +18,7 @@ export interface Experience {
   location?: string;
   start_date?: string;
   end_date?: string;
+  current?: boolean;
   description?: string;
   include_in_export: boolean;
   skills: SkillRef[];
@@ -106,6 +107,7 @@ export interface CreateExperienceRequest {
   location?: string;
   start_date?: string;
   end_date?: string;
+  current?: boolean;
   description?: string;
 }
 
@@ -177,4 +179,33 @@ export interface ExportResult {
 export interface Toast {
   message: string;
   kind: "error" | "info";
+}
+
+// ---- resume generation ----
+
+export interface Template {
+  id: number;
+  name: string;
+  format: "docx";
+  file_path: string;
+  tag_count: number;
+  created_at?: string;
+}
+
+export interface Resume {
+  id: number;
+  profile_id: number;
+  job_offer_id?: number;
+  content: string;
+  format: string;
+  filename?: string;
+  file_path?: string;
+  created_at?: string;
+}
+
+export interface GenerateResumeRequest {
+  profile_id: number;
+  template_id?: number;
+  format?: "docx" | "html";
+  keywords?: string[];
 }

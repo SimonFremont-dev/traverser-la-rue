@@ -22,7 +22,7 @@ type Type struct {
 	CreatedAt   string `json:"created_at,omitempty"`
 }
 
-// Skill represents a skill with source, type, and name
+// Skill represents a skill with source, type, and name.
 type Skill struct {
 	ID          int    `json:"id"`
 	SourceID    int    `json:"source_id"`
@@ -39,7 +39,7 @@ type Skill struct {
 	IsOfficial bool   `json:"is_official,omitempty"`
 }
 
-// SkillWithDetails represents a skill with full source and type information
+// SkillWithDetails represents a skill with full source and type information.
 type SkillWithDetails struct {
 	ID          int    `json:"id"`
 	SourceID    int    `json:"source_id"`
@@ -63,7 +63,7 @@ type SkillRef struct {
 	Source string `json:"source"` // "db" | "custom"
 }
 
-// Profile represents personal data stored in SQLite
+// Profile represents personal data stored in SQLite.
 type Profile struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
@@ -76,11 +76,15 @@ type Profile struct {
 	Experience   []ProfileExperience `json:"experience"`
 	Education    []ProfileEducation  `json:"education"`
 	Projects     []Project           `json:"projects"`
-	CreatedAt    string              `json:"created_at,omitempty"`
-	UpdatedAt    string              `json:"updated_at,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	PicturePath string `json:"picture_path,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	CreatedAt string `json:"created_at,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	UpdatedAt string `json:"updated_at,omitempty"`
 }
 
-// ProfileSkill represents a link between a profile and a skill
+// ProfileSkill represents a link between a profile and a skill.
 type ProfileSkill struct {
 	ID              int    `json:"id"`
 	SkillID         int    `json:"skill_id"`
@@ -99,7 +103,7 @@ type ProfileSkill struct {
 	IsOfficial bool   `json:"is_official,omitempty"`
 }
 
-// ProfileExperience represents work experience
+// ProfileExperience represents work experience.
 type ProfileExperience struct {
 	ID       int    `json:"id"`
 	Company  string `json:"company"`
@@ -111,9 +115,11 @@ type ProfileExperience struct {
 	Current     bool       `json:"current"`
 	Description string     `json:"description,omitempty"`
 	Skills      []SkillRef `json:"skills,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	IncludeInExport bool `json:"include_in_export"`
 }
 
-// ProfileEducation represents education history
+// ProfileEducation represents education history.
 type ProfileEducation struct {
 	ID          int    `json:"id"`
 	Institution string `json:"institution"`
@@ -126,6 +132,8 @@ type ProfileEducation struct {
 	EndDate string     `json:"end_date,omitempty"`
 	GPA     float64    `json:"gpa,omitempty"`
 	Skills  []SkillRef `json:"skills,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	IncludeInExport bool `json:"include_in_export"`
 }
 
 // Project represents a personal or professional project.
@@ -138,9 +146,11 @@ type Project struct {
 	//nolint:tagliatelle // snake_case is the API contract
 	EndDate string     `json:"end_date,omitempty"`
 	Skills  []SkillRef `json:"skills,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	IncludeInExport bool `json:"include_in_export"`
 }
 
-// JobOffer represents a job offer to match against
+// JobOffer represents a job offer to match against.
 type JobOffer struct {
 	ID           int    `json:"id"`
 	Title        string `json:"title"`
@@ -163,13 +173,13 @@ type KeywordExtractionRequest struct {
 	ProfileID int    `json:"profile_id,omitempty"`
 }
 
-// KeywordExtractionResponse contains extracted keywords
+// KeywordExtractionResponse contains extracted keywords.
 type KeywordExtractionResponse struct {
 	Keywords     []string            `json:"keywords"`
 	Standardized []StandardizedSkill `json:"standardized,omitempty"`
 }
 
-// StandardizedSkill represents a keyword mapped to a standardized skill
+// StandardizedSkill represents a keyword mapped to a standardized skill.
 type StandardizedSkill struct {
 	Keyword    string  `json:"keyword"`
 	Skill      Skill   `json:"skill,omitempty"`
@@ -179,14 +189,14 @@ type StandardizedSkill struct {
 	Confidence float64 `json:"confidence"`
 }
 
-// MatchRequest represents a request to match a profile against keywords
+// MatchRequest represents a request to match a profile against keywords.
 type MatchRequest struct {
 	ProfileID  int      `json:"profile_id"`
 	Keywords   []string `json:"keywords"`
 	JobOfferID int      `json:"job_offer_id,omitempty"`
 }
 
-// MatchedSkill represents a skill that matched
+// MatchedSkill represents a skill that matched.
 type MatchedSkill struct {
 	ProfileSkillID  int     `json:"profile_skill_id"`
 	Skill           Skill   `json:"skill,omitempty"`
@@ -206,7 +216,7 @@ type MatchResultDTO struct {
 	Unmatched []string `json:"unmatched"`
 }
 
-// MatchResponse contains matching results
+// MatchResponse contains matching results.
 type MatchResponse struct {
 	Profile *Profile `json:"profile"`
 	//nolint:tagliatelle // snake_case is the API contract
@@ -220,7 +230,7 @@ type MatchResponse struct {
 	MatchGrade        string              `json:"match_grade,omitempty"`
 }
 
-// SkillUpdate represents a request to add/update a skill
+// SkillUpdate represents a request to add/update a skill.
 type SkillUpdate struct {
 	Name        string `json:"name"`
 	Category    string `json:"category,omitempty"`
@@ -229,12 +239,18 @@ type SkillUpdate struct {
 	Years       int    `json:"years,omitempty"`
 }
 
-// ResumeGenerationRequest represents a request to generate a resume
+// ResumeGenerationRequest represents a request to generate a resume.
 type ResumeGenerationRequest struct {
-	ProfileID        int      `json:"profile_id"`
-	JobOfferID       int      `json:"job_offer_id,omitempty"`
-	Keywords         []string `json:"keywords,omitempty"`
-	IncludeUnmatched bool     `json:"include_unmatched,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	ProfileID int `json:"profile_id"`
+	//nolint:tagliatelle // snake_case is the API contract
+	JobOfferID int `json:"job_offer_id,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	TemplateID int      `json:"template_id,omitempty"`
+	Format     string   `json:"format,omitempty"` // docx (default with template), html, text (legacy)
+	Keywords   []string `json:"keywords,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	IncludeUnmatched bool `json:"include_unmatched,omitempty"`
 }
 
 // ExportRequest represents a request to export selected profile sections
@@ -260,24 +276,42 @@ type ExportResponse struct {
 	Content   string `json:"content"`
 }
 
-// Resume represents the generated resume
+// Resume represents the generated resume.
 type Resume struct {
-	ID         int    `json:"id"`
-	ProfileID  int    `json:"profile_id"`
+	ID int `json:"id"`
+	//nolint:tagliatelle // snake_case is the API contract
+	ProfileID int `json:"profile_id"`
+	//nolint:tagliatelle // snake_case is the API contract
 	JobOfferID int    `json:"job_offer_id,omitempty"`
 	Content    string `json:"content"`
 	Format     string `json:"format"` // text, markdown, json, html, pdf, docx
 	Filename   string `json:"filename,omitempty"`
-	CreatedAt  string `json:"created_at,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	FilePath string `json:"file_path,omitempty"`
+	//nolint:tagliatelle // snake_case is the API contract
+	CreatedAt string `json:"created_at,omitempty"`
 }
 
-// DatabaseConfig represents configuration for database connections
+// Template represents an uploaded resume template with tagged placeholders.
+type Template struct {
+	ID     int    `json:"id"`
+	Name   string `json:"name"`
+	Format string `json:"format"` // docx
+	//nolint:tagliatelle // snake_case is the API contract
+	FilePath string `json:"file_path"`
+	//nolint:tagliatelle // snake_case is the API contract
+	TagCount int `json:"tag_count"`
+	//nolint:tagliatelle // snake_case is the API contract
+	CreatedAt string `json:"created_at,omitempty"`
+}
+
+// DatabaseConfig represents configuration for database connections.
 type DatabaseConfig struct {
 	SQLitePath string `json:"sqlite_path"`
 	SQLDSN     string `json:"sql_dsn,omitempty"`
 }
 
-// AppConfig represents application configuration
+// AppConfig represents application configuration.
 type AppConfig struct {
 	Port          string        `json:"port"`
 	SQLitePath    string        `json:"sqlite_path"`
@@ -286,12 +320,12 @@ type AppConfig struct {
 	AtlasConfig   AtlasConfig   `json:"atlas_config,omitempty"`
 }
 
-// AtlasConfig represents Atlas migration configuration
+// AtlasConfig represents Atlas migration configuration.
 type AtlasConfig struct {
 	URL string `json:"url,omitempty"`
 }
 
-// KeywordConfig represents configuration for keyword extraction
+// KeywordConfig represents configuration for keyword extraction.
 type KeywordConfig struct {
 	MinLength      int     `json:"min_length"`
 	MaxLength      int     `json:"max_length"`
@@ -312,7 +346,7 @@ type CustomSkill struct {
 	CreatedAt       string `json:"created_at,omitempty"`
 }
 
-// SkillFilter represents filters for skill queries
+// SkillFilter represents filters for skill queries.
 type SkillFilter struct {
 	SourceIDs  []int  `json:"source_ids,omitempty"`
 	TypeIDs    []int  `json:"type_ids,omitempty"`
@@ -321,7 +355,7 @@ type SkillFilter struct {
 	Limit      int    `json:"limit,omitempty"`
 }
 
-// SkillQueryResult represents a paginated skill query result
+// SkillQueryResult represents a paginated skill query result.
 type SkillQueryResult struct {
 	Skills     []SkillWithDetails `json:"skills"`
 	TotalCount int                `json:"total_count"`

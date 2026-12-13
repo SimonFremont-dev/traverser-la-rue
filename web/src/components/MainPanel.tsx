@@ -27,7 +27,9 @@ interface MainPanelProps {
   onDeleteItem: (selected: SelectedItem) => void;
   onToggleInclude: (selected: SelectedItem, include: boolean) => void;
   onSave: () => void;
-  onExport: () => void;
+  onGenerate: () => void;
+  onUploadPicture: (file: File) => void;
+  pictureUrl?: string;
   onDropSkill?: (skillName: string, target: SelectedItem) => void;
 }
 
@@ -127,10 +129,24 @@ function ItemCard({
             company: draftSubtitle,
             start_date: draftStartDate || undefined,
             end_date: draftEndDate || undefined,
+            description: (item as Experience).description,
+            current: (item as Experience).current ?? false,
           }
         : kind === "education"
-          ? { institution: draftTitle, degree: draftSubtitle }
-          : { name: draftTitle, url: draftSubtitle };
+          ? {
+              institution: draftTitle,
+              degree: draftSubtitle,
+              field_of_study: (item as Education).field_of_study,
+              start_date: (item as Education).start_date,
+              end_date: (item as Education).end_date,
+            }
+          : {
+              name: draftTitle,
+              url: draftSubtitle,
+              description: (item as Project).description,
+              start_date: (item as Project).start_date,
+              end_date: (item as Project).end_date,
+            };
     onUpdateItem(sel, body);
     setEditing(false);
   };
@@ -465,7 +481,9 @@ export function MainPanel({
   onDeleteItem,
   onToggleInclude,
   onSave,
-  onExport,
+  onGenerate,
+  onUploadPicture,
+  pictureUrl,
   onDropSkill,
 }: MainPanelProps) {
   const [addType, setAddType] = useState<EntityKind>("experience");
@@ -524,6 +542,31 @@ export function MainPanel({
         </div>
       </div>
 
+      <div className="inline-actions" style={{ alignItems: "center" }}>
+        <label className="btn btn-secondary" htmlFor="picture-upload">
+          {pictureUrl ? "Change picture" : "Add picture"}
+        </label>
+        <input
+          id="picture-upload"
+          type="file"
+          accept="image/*"
+          style={{ display: "none" }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+              onUploadPicture(file);
+            }
+          }}
+        />
+        {pictureUrl && (
+          <img
+            src={pictureUrl}
+            alt="Profile"
+            style={{ width: 48, height: 48, borderRadius: "50%" }}
+          />
+        )}
+      </div>
+
       {sections.map((section) => (
         <div key={section.kind} className="item-section">
           <h3>{section.title}</h3>
@@ -578,8 +621,8 @@ export function MainPanel({
         <button onClick={onSave} className="btn btn-success">
           Save
         </button>
-        <button onClick={onExport} className="btn btn-primary">
-          Export
+        <button onClick={onGenerate} className="btn btn-primary">
+          Generate
         </button>
       </div>
     </section>

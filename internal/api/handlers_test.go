@@ -2,10 +2,13 @@
 package api
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -527,5 +530,270 @@ func TestCreateCustomSkillThenExtractAndMatch(t *testing.T) {
 	}
 	if !unmatchedSet["Terraform"] {
 		t.Errorf("expected Terraform in unmatched, got %v", matchResp.Unmatched)
+	}
+}
+
+// --- Resume generation: templates, picture, generate, resumes ---.
+
+// newTestRouterWithStorage builds the router with temp storage dirs for files.
+func newTestRouterWithStorage(t *testing.T) (*mux.Router, *service.Service) {
+	t.Helper()
+
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "test.db")
+	repo, err := repository.NewSQLiteRepository(dbPath)
+	if err != nil {
+		t.Fatalf("failed to create test repository: %v", err)
+	}
+	t.Cleanup(func() { _ = repo.Close() })
+
+	svc := service.NewServiceWithStorage(repo, nil, filepath.Join(dir, "data"), filepath.Join(dir, "output"))
+	handlers := NewHandlers(svc)
+
+	r := mux.NewRouter()
+	handlers.SetupRoutes(r)
+	return r, svc
+}
+
+// minimalDocx builds a tiny valid .docx containing the given text in document.xml.
+func minimalDocx(t *testing.T, text string) []byte {
+	t.Helper()
+
+	buf := new(bytes.Buffer)
+	zw := zip.NewWriter(buf)
+
+	doc := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:body><w:p><w:r><w:t xml:space="preserve">` + text + `</w:t></w:r></w:p></w:body>
+</w:document>`
+
+	for name, content := range map[string]string{
+		"[Content_Types].xml":          `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
+		"_rels/.rels":                  `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
+		"word/_rels/document.xml.rels": `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>`,
+		"word/document.xml":            doc,
+	} {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatalf("zip create: %v", err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatalf("zip write: %v", err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("zip close: %v", err)
+	}
+
+	return buf.Bytes()
+}
+
+func multipartBody(t *testing.T, field, filename string, content []byte, extra map[string]string) (*bytes.Buffer, string) {
+	t.Helper()
+
+	buf := new(bytes.Buffer)
+	mw := multipart.NewWriter(buf)
+	for k, v := range extra {
+		if err := mw.WriteField(k, v); err != nil {
+			t.Fatalf("write field: %v", err)
+		}
+	}
+	part, err := mw.CreateFormFile(field, filename)
+	if err != nil {
+		t.Fatalf("create form file: %v", err)
+	}
+	if _, err := part.Write(content); err != nil {
+		t.Fatalf("write content: %v", err)
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatalf("close writer: %v", err)
+	}
+
+	return buf, mw.FormDataContentType()
+}
+
+func doMultipart(t *testing.T, r *mux.Router, method, path string, buf *bytes.Buffer, contentType string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(context.Background(), method, path, buf)
+	req.Header.Set("Content-Type", contentType)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	return rec
+}
+
+func createTestProfileSvc(t *testing.T, svc *service.Service) *models.Profile {
+	t.Helper()
+
+	profile := &models.Profile{Name: "Jane", FamilyName: "Doe", Email: "jane@example.com"}
+	if err := svc.CreateProfile(profile); err != nil {
+		t.Fatalf("CreateProfile: %v", err)
+	}
+	return profile
+}
+
+func uploadTestTemplate(t *testing.T, r *mux.Router) models.Template {
+	t.Helper()
+
+	body, ct := multipartBody(t, "file", "cv.docx", minimalDocx(t, "{{name}} {{email}}"), map[string]string{"name": "CV"})
+	rec := doMultipart(t, r, "POST", "/api/templates", body, ct)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("upload template: expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var tpl models.Template
+	if err := json.Unmarshal(rec.Body.Bytes(), &tpl); err != nil {
+		t.Fatalf("decode template: %v", err)
+	}
+	return tpl
+}
+
+func TestTemplateUploadListDelete(t *testing.T) {
+	r, _ := newTestRouterWithStorage(t)
+
+	tpl := uploadTestTemplate(t, r)
+	if tpl.ID == 0 || tpl.Name != "CV" || tpl.Format != "docx" {
+		t.Fatalf("unexpected template: %+v", tpl)
+	}
+	if tpl.TagCount != 2 {
+		t.Fatalf("expected tag_count 2, got %d", tpl.TagCount)
+	}
+
+	rec := doRequest(t, r, "GET", "/api/templates", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list templates: expected 200, got %d", rec.Code)
+	}
+	var list struct {
+		Templates []models.Template `json:"templates"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("decode list: %v", err)
+	}
+	if len(list.Templates) != 1 {
+		t.Fatalf("expected 1 template, got %d", len(list.Templates))
+	}
+
+	rec = doRequest(t, r, "DELETE", fmt.Sprintf("/api/templates/%d", tpl.ID), nil)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("delete template: expected 204, got %d", rec.Code)
+	}
+}
+
+func TestTemplateUploadRejectsNonDocx(t *testing.T) {
+	r, _ := newTestRouterWithStorage(t)
+
+	body, ct := multipartBody(t, "file", "notes.txt", []byte("hello"), map[string]string{"name": "bad"})
+	rec := doMultipart(t, r, "POST", "/api/templates", body, ct)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for non-docx, got %d", rec.Code)
+	}
+}
+
+func TestProfilePictureUploadAndGet(t *testing.T) {
+	r, svc := newTestRouterWithStorage(t)
+	profile := createTestProfileSvc(t, svc)
+
+	png := []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4}
+	body, ct := multipartBody(t, "picture", "me.png", png, nil)
+	rec := doMultipart(t, r, "POST", "/api/profile/picture", body, ct)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("upload picture: expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	_ = profile
+
+	rec = doRequest(t, r, "GET", "/api/profile/picture", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get picture: expected 200, got %d", rec.Code)
+	}
+	if rec.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("expected image/png, got %q", rec.Header().Get("Content-Type"))
+	}
+	if !bytes.Equal(rec.Body.Bytes(), png) {
+		t.Fatal("picture bytes mismatch")
+	}
+}
+
+func TestGenerateResumeDocxAndDownload(t *testing.T) {
+	r, svc := newTestRouterWithStorage(t)
+	profile := createTestProfileSvc(t, svc)
+	tpl := uploadTestTemplate(t, r)
+
+	genReq := map[string]any{
+		"profile_id":  profile.ID,
+		"template_id": tpl.ID,
+		"keywords":    []string{"Go"},
+		"format":      "docx",
+	}
+	rec := doRequest(t, r, "POST", "/api/resume/generate", genReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("generate: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if cd := rec.Header().Get("Content-Disposition"); !strings.Contains(cd, "attachment") {
+		t.Fatalf("expected attachment download, got %q", cd)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/vnd.openxmlformats-officedocument.wordprocessingml.document" {
+		t.Fatalf("expected docx content type, got %q", ct)
+	}
+
+	// Body must be a valid docx with the name replaced.
+	zr, err := zip.NewReader(bytes.NewReader(rec.Body.Bytes()), int64(rec.Body.Len()))
+	if err != nil {
+		t.Fatalf("response is not a zip: %v", err)
+	}
+	found := false
+	for _, f := range zr.File {
+		if f.Name == "word/document.xml" {
+			rc, _ := f.Open()
+			b, _ := io.ReadAll(rc)
+			_ = rc.Close()
+			if strings.Contains(string(b), "Jane") {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("expected generated document to contain profile name")
+	}
+
+	// List + download the persisted resume.
+	rec = doRequest(t, r, "GET", fmt.Sprintf("/api/resumes?profile_id=%d", profile.ID), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list resumes: expected 200, got %d", rec.Code)
+	}
+	var resumes []models.Resume
+	if err := json.Unmarshal(rec.Body.Bytes(), &resumes); err != nil {
+		t.Fatalf("decode resumes: %v", err)
+	}
+	if len(resumes) != 1 {
+		t.Fatalf("expected 1 resume, got %d", len(resumes))
+	}
+
+	rec = doRequest(t, r, "GET", fmt.Sprintf("/api/resumes/%d/download", resumes[0].ID), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("download resume: expected 200, got %d", rec.Code)
+	}
+	if rec.Body.Len() == 0 {
+		t.Fatal("download body empty")
+	}
+}
+
+func TestGenerateResumeHTML(t *testing.T) {
+	r, svc := newTestRouterWithStorage(t)
+	profile := createTestProfileSvc(t, svc)
+
+	genReq := map[string]any{
+		"profile_id": profile.ID,
+		"format":     "html",
+		"keywords":   []string{"Go"},
+	}
+	rec := doRequest(t, r, "POST", "/api/resume/generate", genReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("generate html: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
+		t.Fatalf("expected html content type, got %q", ct)
+	}
+	if !strings.Contains(rec.Body.String(), "Jane") {
+		t.Fatal("expected HTML to contain profile name")
 	}
 }

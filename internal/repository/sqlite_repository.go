@@ -12,16 +12,19 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
-// SQLiteRepository handles SQLite database operations for personal data
+const dirPerm = 0o750 // private directory permissions //nolint:mnd
+
+// SQLiteRepository handles SQLite database operations for personal data.
 type SQLiteRepository struct {
 	db     *sql.DB
 	dbPath string
 }
 
-// NewSQLiteRepository creates a new SQLite repository
+// NewSQLiteRepository creates a new SQLite repository.
 func NewSQLiteRepository(dbPath string) (*SQLiteRepository, error) {
 	// Create directory if it doesn't exist
-	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
+	err := os.MkdirAll(filepath.Dir(dbPath), dirPerm)
+	if err != nil {
 		return nil, fmt.Errorf("failed to create directory: %w", err)
 	}
 
@@ -43,14 +46,15 @@ func NewSQLiteRepository(dbPath string) (*SQLiteRepository, error) {
 	}
 
 	// Initialize schema
-	if err := repo.InitSchema(); err != nil {
+	err = repo.InitSchema()
+	if err != nil {
 		return nil, fmt.Errorf("failed to initialize schema: %w", err)
 	}
 
 	return repo, nil
 }
 
-// InitSchema initializes the SQLite database schema
+// InitSchema initializes the SQLite database schema.
 func (r *SQLiteRepository) InitSchema() error {
 	schema := `
 	-- Profile table
@@ -89,6 +93,7 @@ func (r *SQLiteRepository) InitSchema() error {
 		end_date TEXT,
 		current BOOLEAN DEFAULT FALSE,
 		description TEXT,
+		include_in_export BOOLEAN DEFAULT FALSE,
 		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 		FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
 	);
@@ -103,6 +108,7 @@ func (r *SQLiteRepository) InitSchema() error {
 		start_date TEXT,
 		end_date TEXT,
 		gpa REAL,
+		include_in_export BOOLEAN DEFAULT FALSE,
 		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 		FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
 	);
@@ -166,6 +172,7 @@ func (r *SQLiteRepository) InitSchema() error {
 		description TEXT,
 		start_date TEXT,
 		end_date TEXT,
+		include_in_export BOOLEAN DEFAULT FALSE,
 		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 		FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
 	);
@@ -195,6 +202,18 @@ func (r *SQLiteRepository) InitSchema() error {
 	CREATE INDEX IF NOT EXISTS idx_custom_skills_name ON custom_skills(LOWER(name));
 	CREATE INDEX IF NOT EXISTS idx_projects_profile ON projects(profile_id);
 	CREATE INDEX IF NOT EXISTS idx_entity_skills_entity ON entity_skills(entity_type, entity_id);
+
+	-- Resume templates (uploaded .docx files with tagged placeholders)
+	CREATE TABLE IF NOT EXISTS templates (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL,
+		format TEXT NOT NULL DEFAULT 'docx',
+		file_path TEXT NOT NULL,
+		tag_count INTEGER DEFAULT 0,
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_templates_format ON templates(format);
 	`
 
 	_, err := r.db.Exec(schema)
@@ -213,25 +232,36 @@ func (r *SQLiteRepository) InitSchema() error {
 		return fmt.Errorf("failed to migrate custom_skills columns: %w", err)
 	}
 
+	err = r.migrateResumeColumns()
+	if err != nil {
+		return fmt.Errorf("failed to migrate resumes columns: %w", err)
+	}
+
+	err = r.migrateEntityIncludeColumns()
+	if err != nil {
+		return fmt.Errorf("failed to migrate entity include_in_export columns: %w", err)
+	}
+
 	return nil
 }
 
-// Close closes the database connection
+// Close closes the database connection.
 func (r *SQLiteRepository) Close() error {
 	if r.db != nil {
 		return r.db.Close()
 	}
+
 	return nil
 }
 
-// GetDBPath returns the database path
+// GetDBPath returns the database path.
 func (r *SQLiteRepository) GetDBPath() string {
 	return r.dbPath
 }
 
 // --- Profile operations ---
 
-// CreateProfile creates a new profile
+// CreateProfile creates a new profile.
 func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 	tx, err := r.db.Begin()
 	if err != nil {
@@ -252,6 +282,7 @@ func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 	if err != nil {
 		return fmt.Errorf("failed to get profile ID: %w", err)
 	}
+
 	profile.ID = int(profileID)
 
 	// Insert skills
@@ -268,8 +299,9 @@ func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 	// Insert experience
 	for _, exp := range profile.Experience {
 		_, err := tx.Exec(
-			"INSERT INTO experience (profile_id, company, position, start_date, end_date, current, description) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			profileID, exp.Company, exp.Position, exp.StartDate, exp.EndDate, exp.Current, exp.Description,
+			"INSERT INTO experience (profile_id, company, position, start_date, end_date, current, description, "+
+				"include_in_export) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			profileID, exp.Company, exp.Position, exp.StartDate, exp.EndDate, exp.Current, exp.Description, exp.IncludeInExport,
 		)
 		if err != nil {
 			return fmt.Errorf("failed to insert experience: %w", err)
@@ -279,8 +311,9 @@ func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 	// Insert education
 	for _, edu := range profile.Education {
 		_, err := tx.Exec(
-			"INSERT INTO education (profile_id, institution, degree, field_of_study, start_date, end_date, gpa) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			profileID, edu.Institution, edu.Degree, edu.FieldOfStudy, edu.StartDate, edu.EndDate, edu.GPA,
+			"INSERT INTO education (profile_id, institution, degree, field_of_study, start_date, end_date, gpa, "+
+				"include_in_export) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			profileID, edu.Institution, edu.Degree, edu.FieldOfStudy, edu.StartDate, edu.EndDate, edu.GPA, edu.IncludeInExport,
 		)
 		if err != nil {
 			return fmt.Errorf("failed to insert education: %w", err)
@@ -291,8 +324,9 @@ func (r *SQLiteRepository) CreateProfile(profile *models.Profile) error {
 	for _, proj := range profile.Projects {
 		_, err := tx.ExecContext(
 			context.Background(),
-			"INSERT INTO projects (profile_id, name, description, start_date, end_date) VALUES (?, ?, ?, ?, ?)",
-			profileID, proj.Name, proj.Description, proj.StartDate, proj.EndDate,
+			"INSERT INTO projects (profile_id, name, description, start_date, end_date, include_in_export) "+
+				"VALUES (?, ?, ?, ?, ?, ?)",
+			profileID, proj.Name, proj.Description, proj.StartDate, proj.EndDate, proj.IncludeInExport,
 		)
 		if err != nil {
 			return fmt.Errorf("failed to insert project: %w", err)
@@ -325,7 +359,7 @@ func nullableString(s string) any {
 	return s
 }
 
-// GetProfile retrieves a profile by ID
+// GetProfile retrieves a profile by ID.
 func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 	//nolint:exhaustruct,exhaustruct_v5 // slices initialized; scalar fields scanned below
 	profile := &models.Profile{
@@ -341,9 +375,10 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 		"SELECT id, name, family_name, email, COALESCE(phone, '') AS phone FROM profiles WHERE id = ?", id,
 	).Scan(&profile.ID, &profile.Name, &profile.FamilyName, &profile.Email, &profile.Phone)
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("profile not found")
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errors.New("profile not found") //nolint:err113 // pre-existing
 		}
+
 		return nil, fmt.Errorf("failed to get profile: %w", err)
 	}
 
@@ -358,19 +393,25 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 
 	for rows.Next() {
 		skill := models.ProfileSkill{}
+
 		var lastVerified sql.NullString
-		if err := rows.Scan(&skill.ID, &skill.SkillID, &skill.SkillName, &skill.SourceID, &skill.TypeID, &skill.Proficiency, &skill.YearsExperience, &lastVerified, &skill.Notes); err != nil {
+
+		err := rows.Scan(&skill.ID, &skill.SkillID, &skill.SkillName, &skill.SourceID, &skill.TypeID, &skill.Proficiency, &skill.YearsExperience, &lastVerified, &skill.Notes) //nolint:lll
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan skill: %w", err)
 		}
+
 		if lastVerified.Valid {
 			skill.LastVerified = lastVerified.String
 		}
+
 		profile.Skills = append(profile.Skills, skill)
 	}
 
 	// Get experience
 	rows, err = r.db.Query(
-		"SELECT id, company, position, start_date, end_date, current, description FROM experience WHERE profile_id = ?", id,
+		"SELECT id, company, position, start_date, end_date, current, description, include_in_export "+
+			"FROM experience WHERE profile_id = ?", id,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get experience: %w", err)
@@ -379,15 +420,20 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 
 	for rows.Next() {
 		exp := models.ProfileExperience{}
-		if err := rows.Scan(&exp.ID, &exp.Company, &exp.Position, &exp.StartDate, &exp.EndDate, &exp.Current, &exp.Description); err != nil {
+
+		err := rows.Scan(&exp.ID, &exp.Company, &exp.Position, &exp.StartDate, &exp.EndDate, &exp.Current,
+			&exp.Description, &exp.IncludeInExport)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan experience: %w", err)
 		}
+
 		profile.Experience = append(profile.Experience, exp)
 	}
 
 	// Get education
 	rows, err = r.db.Query(
-		"SELECT id, institution, degree, field_of_study, start_date, end_date, gpa FROM education WHERE profile_id = ?", id,
+		"SELECT id, institution, degree, field_of_study, start_date, end_date, gpa, include_in_export "+
+			"FROM education WHERE profile_id = ?", id,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get education: %w", err)
@@ -396,16 +442,20 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 
 	for rows.Next() {
 		edu := models.ProfileEducation{}
-		if err := rows.Scan(&edu.ID, &edu.Institution, &edu.Degree, &edu.FieldOfStudy, &edu.StartDate, &edu.EndDate, &edu.GPA); err != nil {
+
+		err := rows.Scan(&edu.ID, &edu.Institution, &edu.Degree, &edu.FieldOfStudy, &edu.StartDate, &edu.EndDate,
+			&edu.GPA, &edu.IncludeInExport)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan education: %w", err)
 		}
+
 		profile.Education = append(profile.Education, edu)
 	}
 
 	// Get projects
 	rows, err = r.db.QueryContext(
 		context.Background(),
-		"SELECT id, name, description, start_date, end_date FROM projects WHERE profile_id = ?", id,
+		"SELECT id, name, description, start_date, end_date, include_in_export FROM projects WHERE profile_id = ?", id,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get projects: %w", err)
@@ -417,7 +467,7 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 		//nolint:exhaustruct,exhaustruct_v5 // scanned field by field below
 		proj := models.Project{}
 
-		err = rows.Scan(&proj.ID, &proj.Name, &proj.Description, &proj.StartDate, &proj.EndDate)
+		err = rows.Scan(&proj.ID, &proj.Name, &proj.Description, &proj.StartDate, &proj.EndDate, &proj.IncludeInExport)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan project: %w", err)
 		}
@@ -510,7 +560,7 @@ func (r *SQLiteRepository) UpdateProfile(profile *models.Profile) error {
 	return nil
 }
 
-// AddSkill adds a skill to a profile
+// AddSkill adds a skill to a profile.
 func (r *SQLiteRepository) AddSkill(profileID int, skill *models.ProfileSkill) error {
 	_, err := r.db.Exec(
 		"INSERT INTO profile_skills (profile_id, skill_id, skill_name, skill_source_id, skill_type_id, proficiency, years_experience, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -519,10 +569,11 @@ func (r *SQLiteRepository) AddSkill(profileID int, skill *models.ProfileSkill) e
 	if err != nil {
 		return fmt.Errorf("failed to add skill: %w", err)
 	}
+
 	return nil
 }
 
-// GetProfileSkills returns all skills for a profile
+// GetProfileSkills returns all skills for a profile.
 func (r *SQLiteRepository) GetProfileSkills(profileID int) ([]models.ProfileSkill, error) {
 	var skills []models.ProfileSkill
 
@@ -536,22 +587,28 @@ func (r *SQLiteRepository) GetProfileSkills(profileID int) ([]models.ProfileSkil
 
 	for rows.Next() {
 		skill := models.ProfileSkill{}
+
 		var lastVerified sql.NullString
-		if err := rows.Scan(&skill.ID, &skill.SkillID, &skill.SkillName, &skill.SourceID, &skill.TypeID, &skill.Proficiency, &skill.YearsExperience, &lastVerified, &skill.Notes); err != nil {
+
+		err := rows.Scan(&skill.ID, &skill.SkillID, &skill.SkillName, &skill.SourceID, &skill.TypeID, &skill.Proficiency, &skill.YearsExperience, &lastVerified, &skill.Notes) //nolint:lll
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan skill: %w", err)
 		}
+
 		if lastVerified.Valid {
 			skill.LastVerified = lastVerified.String
 		}
+
 		skills = append(skills, skill)
 	}
 
 	return skills, nil
 }
 
-// CheckSkillExists checks if a profile has a specific skill by skill_id
+// CheckSkillExists checks if a profile has a specific skill by skill_id.
 func (r *SQLiteRepository) CheckSkillExists(profileID int, skillID int) (bool, error) {
 	var exists int
+
 	err := r.db.QueryRow(
 		"SELECT COUNT(*) FROM profile_skills WHERE profile_id = ? AND skill_id = ?",
 		profileID, skillID,
@@ -559,10 +616,11 @@ func (r *SQLiteRepository) CheckSkillExists(profileID int, skillID int) (bool, e
 	if err != nil {
 		return false, fmt.Errorf("failed to check skill: %w", err)
 	}
+
 	return exists > 0, nil
 }
 
-// SaveJobOffer saves a job offer
+// SaveJobOffer saves a job offer.
 func (r *SQLiteRepository) SaveJobOffer(offer *models.JobOffer) error {
 	tx, err := r.db.Begin()
 	if err != nil {
@@ -583,12 +641,13 @@ func (r *SQLiteRepository) SaveJobOffer(offer *models.JobOffer) error {
 	if err != nil {
 		return fmt.Errorf("failed to get job offer ID: %w", err)
 	}
+
 	offer.ID = int(offerID)
 
 	return tx.Commit()
 }
 
-// SaveKeywords saves extracted keywords for a job offer
+// SaveKeywords saves extracted keywords for a job offer.
 func (r *SQLiteRepository) SaveKeywords(jobOfferID int, keywords []string) error {
 	tx, err := r.db.Begin()
 	if err != nil {
@@ -616,7 +675,7 @@ func (r *SQLiteRepository) SaveKeywords(jobOfferID int, keywords []string) error
 	return tx.Commit()
 }
 
-// GetKeywords returns keywords for a job offer
+// GetKeywords returns keywords for a job offer.
 func (r *SQLiteRepository) GetKeywords(jobOfferID int) ([]string, error) {
 	var keywords []string
 
@@ -630,28 +689,113 @@ func (r *SQLiteRepository) GetKeywords(jobOfferID int) ([]string, error) {
 
 	for rows.Next() {
 		var keyword string
-		if err := rows.Scan(&keyword); err != nil {
+
+		err := rows.Scan(&keyword)
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan keyword: %w", err)
 		}
+
 		keywords = append(keywords, keyword)
 	}
 
 	return keywords, nil
 }
 
-// SaveResume saves a generated resume
+// SaveResume saves a generated resume.
 func (r *SQLiteRepository) SaveResume(resume *models.Resume) error {
-	_, err := r.db.Exec(
-		"INSERT INTO resumes (profile_id, job_offer_id, content, format) VALUES (?, ?, ?, ?)",
-		resume.ProfileID, resume.JobOfferID, resume.Content, resume.Format,
+	result, err := r.db.Exec( //nolint:noctx
+		"INSERT INTO resumes (profile_id, job_offer_id, content, format, filename, file_path) VALUES (?, ?, ?, ?, ?, ?)",
+		resume.ProfileID, resume.JobOfferID, resume.Content, resume.Format, resume.Filename, resume.FilePath,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to save resume: %w", err)
 	}
+
+	id, err := result.LastInsertId()
+	if err == nil {
+		resume.ID = int(id)
+	}
+
 	return nil
 }
 
-// GetAllProfiles returns all profiles
+// ListResumes returns the resumes generated for a profile, newest first.
+func (r *SQLiteRepository) ListResumes(profileID int) ([]models.Resume, error) {
+	rows, err := r.db.QueryContext(
+		context.Background(),
+		`SELECT id, profile_id, job_offer_id, content, format, COALESCE(filename, ''), COALESCE(file_path, ''), created_at
+		 FROM resumes WHERE profile_id = ? ORDER BY created_at DESC, id DESC`,
+		profileID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list resumes: %w", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	resumes := make([]models.Resume, 0)
+
+	for rows.Next() {
+		var (
+			resume     models.Resume
+			jobOfferID any
+			createdAt  any
+		)
+
+		err = rows.Scan(&resume.ID, &resume.ProfileID, &jobOfferID, &resume.Content, &resume.Format, &resume.Filename, &resume.FilePath, &createdAt) //nolint:lll
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan resume: %w", err)
+		}
+
+		if id, ok := jobOfferID.(int64); ok {
+			resume.JobOfferID = int(id)
+		}
+
+		if ts, ok := createdAt.(string); ok {
+			resume.CreatedAt = ts
+		}
+
+		resumes = append(resumes, resume)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return resumes, fmt.Errorf("failed to iterate resumes: %w", err)
+	}
+
+	return resumes, nil
+}
+
+// GetResume returns a single resume by ID.
+func (r *SQLiteRepository) GetResume(resumeID int) (*models.Resume, error) {
+	var (
+		resume     models.Resume
+		jobOfferID any
+		createdAt  any
+	)
+
+	err := r.db.QueryRowContext(
+		context.Background(),
+		`SELECT id, profile_id, job_offer_id, content, format, COALESCE(filename, ''), COALESCE(file_path, ''), created_at
+		 FROM resumes WHERE id = ?`,
+		resumeID,
+	).Scan(&resume.ID, &resume.ProfileID, &jobOfferID, &resume.Content, &resume.Format, &resume.Filename, &resume.FilePath, &createdAt) //nolint:lll
+	if err != nil {
+		return nil, fmt.Errorf("failed to get resume: %w", err)
+	}
+
+	if v, ok := jobOfferID.(int64); ok {
+		resume.JobOfferID = int(v)
+	}
+
+	if ts, ok := createdAt.(string); ok {
+		resume.CreatedAt = ts
+	}
+
+	return &resume, nil
+}
+
+// GetAllProfiles returns all profiles.
 func (r *SQLiteRepository) GetAllProfiles() ([]*models.Profile, error) {
 	query := "SELECT id, name, family_name, email, COALESCE(phone, '') AS phone FROM profiles"
 
@@ -683,9 +827,10 @@ func (r *SQLiteRepository) GetAllProfiles() ([]*models.Profile, error) {
 	return profiles, nil
 }
 
-// CheckCustomSkillExists checks if a custom skill exists for a profile
+// CheckCustomSkillExists checks if a custom skill exists for a profile.
 func (r *SQLiteRepository) CheckCustomSkillExists(profileID int, skillName string) (bool, error) {
 	var exists int
+
 	err := r.db.QueryRow(
 		"SELECT COUNT(*) FROM custom_skills WHERE profile_id = ? AND LOWER(name) = LOWER(?)",
 		profileID, skillName,
@@ -693,10 +838,11 @@ func (r *SQLiteRepository) CheckCustomSkillExists(profileID int, skillName strin
 	if err != nil {
 		return false, fmt.Errorf("failed to check custom skill: %w", err)
 	}
+
 	return exists > 0, nil
 }
 
-// AddCustomSkill adds a custom skill to a profile
+// AddCustomSkill adds a custom skill to a profile.
 func (r *SQLiteRepository) AddCustomSkill(profileID int, skill *models.CustomSkill) error {
 	result, err := r.db.ExecContext(
 		context.Background(),
@@ -715,10 +861,11 @@ func (r *SQLiteRepository) AddCustomSkill(profileID int, skill *models.CustomSki
 	}
 
 	skill.ID = int(id)
+
 	return nil
 }
 
-// GetProfileCustomSkills returns all custom skills for a profile
+// GetProfileCustomSkills returns all custom skills for a profile.
 func (r *SQLiteRepository) GetProfileCustomSkills(profileID int) ([]models.CustomSkill, error) {
 	var skills []models.CustomSkill
 
@@ -762,9 +909,10 @@ func (r *SQLiteRepository) GetProfileCustomSkills(profileID int) ([]models.Custo
 func (r *SQLiteRepository) AddExperience(profileID int, exp *models.ProfileExperience) error {
 	result, err := r.db.ExecContext(
 		context.Background(),
-		"INSERT INTO experience (profile_id, company, position, start_date, end_date, current, description) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO experience (profile_id, company, position, start_date, end_date, current, description, "+
+			"include_in_export) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
 		profileID, exp.Company, exp.Position, exp.StartDate, exp.EndDate, exp.Current, exp.Description,
+		exp.IncludeInExport,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to add experience: %w", err)
@@ -784,15 +932,35 @@ func (r *SQLiteRepository) AddExperience(profileID int, exp *models.ProfileExper
 func (r *SQLiteRepository) UpdateExperience(profileID int, exp *models.ProfileExperience) error {
 	_, err := r.db.ExecContext(
 		context.Background(),
-		"UPDATE experience SET company = ?, position = ?, start_date = ?, end_date = ?, current = ?, description = ? "+
-			"WHERE id = ? AND profile_id = ?",
-		exp.Company, exp.Position, exp.StartDate, exp.EndDate, exp.Current, exp.Description, exp.ID, profileID,
+		"UPDATE experience SET company = ?, position = ?, start_date = ?, end_date = ?, current = ?, description = ?, "+
+			"include_in_export = ? WHERE id = ? AND profile_id = ?",
+		exp.Company, exp.Position, exp.StartDate, exp.EndDate, exp.Current, exp.Description, exp.IncludeInExport,
+		exp.ID, profileID,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to update experience: %w", err)
 	}
 
 	return nil
+}
+
+// GetExperience returns a single work experience by ID.
+func (r *SQLiteRepository) GetExperience(profileID, expID int) (*models.ProfileExperience, error) {
+	//nolint:exhaustruct,exhaustruct_v5 // scanned field by field below
+	exp := &models.ProfileExperience{}
+
+	err := r.db.QueryRowContext(
+		context.Background(),
+		"SELECT id, company, position, start_date, end_date, current, description, include_in_export "+
+			"FROM experience WHERE id = ? AND profile_id = ?",
+		expID, profileID,
+	).Scan(&exp.ID, &exp.Company, &exp.Position, &exp.StartDate, &exp.EndDate, &exp.Current,
+		&exp.Description, &exp.IncludeInExport)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get experience: %w", err)
+	}
+
+	return exp, nil
 }
 
 // DeleteExperience deletes a work experience and its linked skills.
@@ -814,9 +982,10 @@ func (r *SQLiteRepository) DeleteExperience(profileID, expID int) error {
 func (r *SQLiteRepository) AddEducation(profileID int, edu *models.ProfileEducation) error {
 	result, err := r.db.ExecContext(
 		context.Background(),
-		"INSERT INTO education (profile_id, institution, degree, field_of_study, start_date, end_date, gpa) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO education (profile_id, institution, degree, field_of_study, start_date, end_date, gpa, "+
+			"include_in_export) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
 		profileID, edu.Institution, edu.Degree, edu.FieldOfStudy, edu.StartDate, edu.EndDate, edu.GPA,
+		edu.IncludeInExport,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to add education: %w", err)
@@ -836,15 +1005,35 @@ func (r *SQLiteRepository) AddEducation(profileID int, edu *models.ProfileEducat
 func (r *SQLiteRepository) UpdateEducation(profileID int, edu *models.ProfileEducation) error {
 	_, err := r.db.ExecContext(
 		context.Background(),
-		"UPDATE education SET institution = ?, degree = ?, field_of_study = ?, start_date = ?, end_date = ?, gpa = ? "+
-			"WHERE id = ? AND profile_id = ?",
-		edu.Institution, edu.Degree, edu.FieldOfStudy, edu.StartDate, edu.EndDate, edu.GPA, edu.ID, profileID,
+		"UPDATE education SET institution = ?, degree = ?, field_of_study = ?, start_date = ?, end_date = ?, gpa = ?, "+
+			"include_in_export = ? WHERE id = ? AND profile_id = ?",
+		edu.Institution, edu.Degree, edu.FieldOfStudy, edu.StartDate, edu.EndDate, edu.GPA, edu.IncludeInExport,
+		edu.ID, profileID,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to update education: %w", err)
 	}
 
 	return nil
+}
+
+// GetEducation returns a single education entry by ID.
+func (r *SQLiteRepository) GetEducation(profileID, eduID int) (*models.ProfileEducation, error) {
+	//nolint:exhaustruct,exhaustruct_v5 // scanned field by field below
+	edu := &models.ProfileEducation{}
+
+	err := r.db.QueryRowContext(
+		context.Background(),
+		"SELECT id, institution, degree, field_of_study, start_date, end_date, gpa, include_in_export "+
+			"FROM education WHERE id = ? AND profile_id = ?",
+		eduID, profileID,
+	).Scan(&edu.ID, &edu.Institution, &edu.Degree, &edu.FieldOfStudy, &edu.StartDate, &edu.EndDate,
+		&edu.GPA, &edu.IncludeInExport)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get education: %w", err)
+	}
+
+	return edu, nil
 }
 
 // DeleteEducation deletes an education entry and its linked skills.
@@ -866,8 +1055,9 @@ func (r *SQLiteRepository) DeleteEducation(profileID, eduID int) error {
 func (r *SQLiteRepository) AddProject(profileID int, project *models.Project) error {
 	result, err := r.db.ExecContext(
 		context.Background(),
-		"INSERT INTO projects (profile_id, name, description, start_date, end_date) VALUES (?, ?, ?, ?, ?)",
-		profileID, project.Name, project.Description, project.StartDate, project.EndDate,
+		"INSERT INTO projects (profile_id, name, description, start_date, end_date, include_in_export) "+
+			"VALUES (?, ?, ?, ?, ?, ?)",
+		profileID, project.Name, project.Description, project.StartDate, project.EndDate, project.IncludeInExport,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to add project: %w", err)
@@ -887,14 +1077,33 @@ func (r *SQLiteRepository) AddProject(profileID int, project *models.Project) er
 func (r *SQLiteRepository) UpdateProject(profileID int, project *models.Project) error {
 	_, err := r.db.ExecContext(
 		context.Background(),
-		"UPDATE projects SET name = ?, description = ?, start_date = ?, end_date = ? WHERE id = ? AND profile_id = ?",
-		project.Name, project.Description, project.StartDate, project.EndDate, project.ID, profileID,
+		"UPDATE projects SET name = ?, description = ?, start_date = ?, end_date = ?, include_in_export = ? "+
+			"WHERE id = ? AND profile_id = ?",
+		project.Name, project.Description, project.StartDate, project.EndDate, project.IncludeInExport,
+		project.ID, profileID,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to update project: %w", err)
 	}
 
 	return nil
+}
+
+// GetProject returns a single project by ID.
+func (r *SQLiteRepository) GetProject(profileID, projectID int) (*models.Project, error) {
+	//nolint:exhaustruct,exhaustruct_v5 // scanned field by field below
+	proj := &models.Project{}
+
+	err := r.db.QueryRowContext(
+		context.Background(),
+		"SELECT id, name, description, start_date, end_date, include_in_export FROM projects WHERE id = ? AND profile_id = ?",
+		projectID, profileID,
+	).Scan(&proj.ID, &proj.Name, &proj.Description, &proj.StartDate, &proj.EndDate, &proj.IncludeInExport)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get project: %w", err)
+	}
+
+	return proj, nil
 }
 
 // DeleteProject deletes a project and its linked skills.
@@ -1108,6 +1317,133 @@ func (r *SQLiteRepository) UpdateSingleProfile(profile *models.Profile) error {
 
 // migrateProfileColumns adds family_name and phone columns to the profiles
 // table when upgrading from an older schema (SQLite has no ADD COLUMN IF NOT EXISTS).
+
+// ListTemplates returns all uploaded templates, newest first.
+func (r *SQLiteRepository) ListTemplates() ([]models.Template, error) {
+	rows, err := r.db.QueryContext(
+		context.Background(),
+		"SELECT id, name, format, file_path, tag_count, created_at FROM templates ORDER BY created_at DESC, id DESC",
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list templates: %w", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	templates := make([]models.Template, 0)
+
+	for rows.Next() {
+		var (
+			template  models.Template
+			createdAt any
+		)
+
+		err = rows.Scan(&template.ID, &template.Name, &template.Format, &template.FilePath, &template.TagCount, &createdAt)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan template: %w", err)
+		}
+
+		if ts, ok := createdAt.(string); ok {
+			template.CreatedAt = ts
+		}
+
+		templates = append(templates, template)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return templates, fmt.Errorf("failed to iterate templates: %w", err)
+	}
+
+	return templates, nil
+}
+
+// DeleteTemplate removes a template by ID.
+func (r *SQLiteRepository) DeleteTemplate(id int) error {
+	_, err := r.db.ExecContext(context.Background(), "DELETE FROM templates WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("failed to delete template: %w", err)
+	}
+
+	return nil
+}
+
+// --- Profile picture ---
+
+// SetProfilePicture stores the picture file path for a profile.
+func (r *SQLiteRepository) SetProfilePicture(profileID int, picturePath string) error {
+	_, err := r.db.ExecContext(
+		context.Background(),
+		"UPDATE profiles SET picture_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+		picturePath, profileID,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to set profile picture: %w", err)
+	}
+
+	return nil
+}
+
+// GetProfilePicture returns the picture file path for a profile ("" if none).
+func (r *SQLiteRepository) GetProfilePicture(profileID int) (string, error) {
+	var picturePath any
+
+	err := r.db.QueryRowContext(
+		context.Background(),
+		"SELECT picture_path FROM profiles WHERE id = ?",
+		profileID,
+	).Scan(&picturePath)
+	if err != nil {
+		return "", fmt.Errorf("failed to get profile picture: %w", err)
+	}
+
+	if path, ok := picturePath.(string); ok {
+		return path, nil
+	}
+
+	return "", nil
+}
+
+// migrateResumeColumns adds filename and file_path to resumes if missing.
+
+// UpdateTemplateFile persists the resolved file path and tag count of a template.
+func (r *SQLiteRepository) UpdateTemplateFile(id int, filePath string, tagCount int) error {
+	_, err := r.db.ExecContext(
+		context.Background(),
+		"UPDATE templates SET file_path = ?, tag_count = ? WHERE id = ?",
+		filePath, tagCount, id,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update template file: %w", err)
+	}
+
+	return nil
+}
+
+// migrateCustomSkillsColumns adds detection_only to custom_skills if missing.
+
+// --- Templates ---
+
+// CreateTemplate stores a resume template and sets its ID.
+func (r *SQLiteRepository) CreateTemplate(template *models.Template) error {
+	result, err := r.db.Exec( //nolint:noctx
+		"INSERT INTO templates (name, format, file_path, tag_count) VALUES (?, ?, ?, ?)",
+		template.Name, template.Format, template.FilePath, template.TagCount,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to insert template: %w", err)
+	}
+
+	id, err := result.LastInsertId()
+	if err != nil {
+		return fmt.Errorf("failed to get template ID: %w", err)
+	}
+
+	template.ID = int(id)
+
+	return nil
+}
+
 func (r *SQLiteRepository) migrateProfileColumns() error {
 	rows, err := r.db.QueryContext(context.Background(), "PRAGMA table_info(profiles)")
 	if err != nil {
@@ -1141,26 +1477,22 @@ func (r *SQLiteRepository) migrateProfileColumns() error {
 		return fmt.Errorf("failed to iterate columns: %w", err)
 	}
 
-	if !columns["family_name"] {
-		alterSQL := "ALTER TABLE profiles ADD COLUMN family_name TEXT NOT NULL DEFAULT ''"
-
-		_, err = r.db.ExecContext(context.Background(), alterSQL)
-		if err != nil {
-			return fmt.Errorf("failed to add family_name column: %w", err)
-		}
-	}
-
-	if !columns["phone"] {
-		_, err = r.db.ExecContext(context.Background(), "ALTER TABLE profiles ADD COLUMN phone TEXT")
-		if err != nil {
-			return fmt.Errorf("failed to add phone column: %w", err)
+	for column, ddl := range map[string]string{
+		"family_name":  "ALTER TABLE profiles ADD COLUMN family_name TEXT NOT NULL DEFAULT ''",
+		"phone":        "ALTER TABLE profiles ADD COLUMN phone TEXT",
+		"picture_path": "ALTER TABLE profiles ADD COLUMN picture_path TEXT",
+	} {
+		if !columns[column] {
+			_, err = r.db.ExecContext(context.Background(), ddl)
+			if err != nil {
+				return fmt.Errorf("failed to add %s column: %w", column, err)
+			}
 		}
 	}
 
 	return nil
 }
 
-// migrateCustomSkillsColumns adds detection_only to custom_skills if missing.
 func (r *SQLiteRepository) migrateCustomSkillsColumns() error {
 	rows, err := r.db.QueryContext(context.Background(), "PRAGMA table_info(custom_skills)")
 	if err != nil {
@@ -1205,4 +1537,114 @@ func (r *SQLiteRepository) migrateCustomSkillsColumns() error {
 	}
 
 	return nil
+}
+
+func (r *SQLiteRepository) migrateResumeColumns() error {
+	rows, err := r.db.QueryContext(context.Background(), "PRAGMA table_info(resumes)")
+	if err != nil {
+		return fmt.Errorf("failed to inspect resumes table: %w", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	columns := make(map[string]bool)
+
+	for rows.Next() {
+		var (
+			cid       int
+			name      string
+			ctype     string
+			notnull   int
+			dfltValue any
+			pk        int
+		)
+
+		err = rows.Scan(&cid, &name, &ctype, &notnull, &dfltValue, &pk)
+		if err != nil {
+			return fmt.Errorf("failed to scan column info: %w", err)
+		}
+
+		columns[name] = true
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return fmt.Errorf("failed to iterate columns: %w", err)
+	}
+
+	if !columns["filename"] {
+		_, err = r.db.ExecContext(context.Background(), "ALTER TABLE resumes ADD COLUMN filename TEXT")
+		if err != nil {
+			return fmt.Errorf("failed to add filename column: %w", err)
+		}
+	}
+
+	if !columns["file_path"] {
+		_, err = r.db.ExecContext(context.Background(), "ALTER TABLE resumes ADD COLUMN file_path TEXT")
+		if err != nil {
+			return fmt.Errorf("failed to add file_path column: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// migrateEntityIncludeColumns adds include_in_export to experience, education
+// and projects tables when upgrading from an older schema.
+func (r *SQLiteRepository) migrateEntityIncludeColumns() error {
+	for _, table := range []string{"experience", "education", "projects"} {
+		hasColumn, err := r.tableHasColumn(table, "include_in_export")
+		if err != nil {
+			return err
+		}
+
+		if !hasColumn {
+			_, err = r.db.ExecContext(
+				context.Background(),
+				"ALTER TABLE "+table+" ADD COLUMN include_in_export BOOLEAN DEFAULT FALSE",
+			)
+			if err != nil {
+				return fmt.Errorf("failed to add include_in_export column to %s: %w", table, err)
+			}
+		}
+	}
+
+	return nil
+}
+
+// tableHasColumn reports whether the given table has the named column.
+func (r *SQLiteRepository) tableHasColumn(table, column string) (bool, error) {
+	rows, err := r.db.QueryContext(context.Background(), "PRAGMA table_info("+table+")")
+	if err != nil {
+		return false, fmt.Errorf("failed to inspect %s table: %w", table, err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var (
+			cid       int
+			name      string
+			ctype     string
+			notnull   int
+			dfltValue any
+			pk        int
+		)
+
+		err = rows.Scan(&cid, &name, &ctype, &notnull, &dfltValue, &pk)
+		if err != nil {
+			return false, fmt.Errorf("failed to scan column info: %w", err)
+		}
+
+		if name == column {
+			return true, nil
+		}
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return false, fmt.Errorf("failed to iterate columns: %w", err)
+	}
+
+	return false, nil
 }

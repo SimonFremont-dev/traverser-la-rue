@@ -68,7 +68,8 @@ function renderPanel(overrides: Partial<Parameters<typeof MainPanel>[0]> = {}) {
     onDeleteItem: vi.fn(),
     onToggleInclude: vi.fn(),
     onSave: vi.fn(),
-    onExport: vi.fn(),
+    onGenerate: vi.fn(),
+    onUploadPicture: vi.fn(),
     ...overrides,
   };
   render(<MainPanel {...props} />);
@@ -87,7 +88,7 @@ test("renders profile name and email inputs plus all item sections", () => {
   expect(screen.getByText("MIT")).toBeTruthy();
   expect(screen.getByText("cv-builder")).toBeTruthy();
   expect(screen.getByRole("button", { name: /save/i })).toBeTruthy();
-  expect(screen.getByRole("button", { name: /export/i })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /generate/i })).toBeTruthy();
 });
 
 test("clicking an item selects it with its kind", () => {
@@ -137,7 +138,8 @@ test("no include checkboxes before matching; checkboxes appear after match", () 
       onDeleteItem={vi.fn()}
       onToggleInclude={vi.fn()}
       onSave={vi.fn()}
-      onExport={vi.fn()}
+      onGenerate={vi.fn()}
+      onUploadPicture={vi.fn()}
     />,
   );
   expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
@@ -176,7 +178,8 @@ test("common skills are highlighted when matched", () => {
       onDeleteItem={vi.fn()}
       onToggleInclude={vi.fn()}
       onSave={vi.fn()}
-      onExport={vi.fn()}
+      onGenerate={vi.fn()}
+      onUploadPicture={vi.fn()}
     />,
   );
   const highlighted = container.querySelectorAll(".skill-tag.matched");
@@ -245,12 +248,12 @@ test("clearing the end date in the edit form sends undefined so it shows as Pres
   expect(body.end_date).toBeUndefined();
 });
 
-test("save and export buttons call their handlers", () => {
+test("save and generate buttons call their handlers", () => {
   const props = renderPanel();
   fireEvent.click(screen.getByRole("button", { name: /save/i }));
   expect(props.onSave).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: /export/i }));
-  expect(props.onExport).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: /generate/i }));
+  expect(props.onGenerate).toHaveBeenCalledTimes(1);
 });
 
 test("dropping a skill on an item card calls onDropSkill with skill name and target", () => {

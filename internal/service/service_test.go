@@ -2,6 +2,7 @@
 package service
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -434,5 +435,42 @@ func TestStandaloneSkillsDoNotMatchOnlyEntityLinked(t *testing.T) {
 	}
 	if len(resp.UnmatchedKeywords) != 1 || resp.UnmatchedKeywords[0] != "Docker" {
 		t.Errorf("expected [Docker] unmatched, got %v", resp.UnmatchedKeywords)
+	}
+}
+
+func TestListTemplatesSeedsDefault(t *testing.T) {
+	dir := t.TempDir()
+	repo, err := repository.NewSQLiteRepository(filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatalf("repo: %v", err)
+	}
+	t.Cleanup(func() { _ = repo.Close() })
+
+	svc := NewServiceWithStorage(repo, nil, filepath.Join(dir, "data"), filepath.Join(dir, "output"))
+
+	templates, err := svc.ListTemplates()
+	if err != nil {
+		t.Fatalf("ListTemplates: %v", err)
+	}
+	if len(templates) != 1 {
+		t.Fatalf("expected 1 seeded default template, got %d", len(templates))
+	}
+	if templates[0].Name != "Default" || templates[0].Format != "docx" {
+		t.Fatalf("unexpected default template: %+v", templates[0])
+	}
+	if templates[0].TagCount == 0 {
+		t.Fatal("expected tag_count > 0 for the default template")
+	}
+	if _, err := os.Stat(templates[0].FilePath); err != nil {
+		t.Fatalf("default template file not written: %v", err)
+	}
+
+	// Second call must not duplicate the seed.
+	templates, err = svc.ListTemplates()
+	if err != nil {
+		t.Fatalf("ListTemplates: %v", err)
+	}
+	if len(templates) != 1 {
+		t.Fatalf("expected still 1 template, got %d", len(templates))
 	}
 }
