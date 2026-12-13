@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 afterEach(cleanup);
@@ -16,8 +22,8 @@ const profile: Profile = {
       profile_id: 1,
       position: "Backend Dev",
       company: "Acme",
-      start_date: "2020-01",
-      end_date: "2023-01",
+      start_date: "2020-01-01",
+      end_date: "2023-01-31",
       description: "Built APIs",
       include_in_export: true,
       skills: [
@@ -191,6 +197,52 @@ test("add experience form calls onAddItem with kind experience", () => {
     "experience",
     expect.objectContaining({ position: "Intern", company: "Globex" }),
   );
+});
+
+test("editing an experience sends the modified start and end dates", () => {
+  const props = renderPanel();
+  const editButtons = screen.getAllByRole("button", { name: /edit/i });
+  fireEvent.click(editButtons[0]);
+  const form = document.querySelector(".item-edit-form");
+  expect(form).toBeTruthy();
+  const withinForm = within(form as HTMLElement);
+  fireEvent.change(withinForm.getByLabelText(/start date/i), {
+    target: { value: "2021-06-01" },
+  });
+  fireEvent.change(withinForm.getByLabelText(/end date/i), {
+    target: { value: "2024-03-15" },
+  });
+  fireEvent.click(withinForm.getByRole("button", { name: /save/i }));
+  expect(props.onUpdateItem).toHaveBeenCalledWith(
+    { kind: "experience", item: profile.experience[0] } satisfies SelectedItem,
+    expect.objectContaining({
+      position: "Backend Dev",
+      company: "Acme",
+      start_date: "2021-06-01",
+      end_date: "2024-03-15",
+    }),
+  );
+});
+
+test("clearing the end date in the edit form sends undefined so it shows as Present", () => {
+  const props = renderPanel();
+  const editButtons = screen.getAllByRole("button", { name: /edit/i });
+  fireEvent.click(editButtons[0]);
+  const form = document.querySelector(".item-edit-form");
+  const withinForm = within(form as HTMLElement);
+  fireEvent.change(withinForm.getByLabelText(/end date/i), {
+    target: { value: "" },
+  });
+  fireEvent.click(withinForm.getByRole("button", { name: /save/i }));
+  expect(props.onUpdateItem).toHaveBeenCalledWith(
+    { kind: "experience", item: profile.experience[0] } satisfies SelectedItem,
+    expect.anything(),
+  );
+  const body = vi.mocked(props.onUpdateItem).mock.calls[0][1] as Record<
+    string,
+    unknown
+  >;
+  expect(body.end_date).toBeUndefined();
 });
 
 test("save and export buttons call their handlers", () => {
