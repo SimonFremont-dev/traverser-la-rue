@@ -62,20 +62,17 @@ func (e *Extractor) ExtractKeywords(text string) []string {
 	return keywords
 }
 
-// ExtractTechnicalKeywords extracts technical keywords (skills, tools, etc.)
-// A word matches a known technical keyword when their Levenshtein similarity
-// is at least matchThreshold (90%).
-func (e *Extractor) ExtractTechnicalKeywords(text string) []string {
+// ExtractTechnicalKeywords extracts keywords from text that match any of the
+// given skill names. A word matches when its Levenshtein similarity with a
+// skill name is at least matchThreshold (90%).
+func (e *Extractor) ExtractTechnicalKeywords(text string, skillNames []string) []string {
 	words := e.ExtractKeywords(text)
-
-	// Known technical keywords database
-	technicalKeywords := getTechnicalKeywords()
 
 	seen := make(map[string]bool)
 	var technical []string
 
 	for _, word := range words {
-		for _, techKeyword := range technicalKeywords {
+		for _, techKeyword := range skillNames {
 			if seen[techKeyword] {
 				continue
 			}
@@ -162,65 +159,4 @@ func isCommonWord(word string) bool {
 	}
 
 	return containsString(commonWords, strings.ToLower(word))
-}
-
-// getTechnicalKeywords returns a list of known technical keywords
-func getTechnicalKeywords() []string {
-	return []string{
-		// Programming languages
-		"go", "golang", "python", "java", "javascript", "typescript", "js", "ts",
-		"c", "c++", "cpp", "csharp", "c#", "ruby", "php", "rust", "kotlin",
-		"swift", "scala", "r", "perl", "bash", "shell",
-
-		// Tools
-		"docker", "kubernetes", "k8s", "helm", "terraform", "ansible", "puppet",
-		"chef", "git", "svn", "mercurial", "github", "gitlab", "bitbucket",
-		"jenkins", "travis", "circleci", "github actions", "gitlab ci",
-		"argocd", "flux", "tekton",
-
-		// Cloud
-		"aws", "azure", "gcp", "google cloud", "amazon web services",
-		"ec2", "s3", "lambda", "eks", "ecs", "rds", "dynamodb",
-		"vpc", "iam", "cloudformation", "cloudwatch",
-
-		// Databases
-		"postgres", "postgresql", "mysql", "mariadb", "mongodb", "redis",
-		"sqlite", "cassandra", "elasticsearch", "neo4j",
-
-		// Frameworks
-		"react", "angular", "vue", "svelte", "nextjs", "nuxt", "express",
-		"django", "flask", "spring", "spring boot", "laravel", "ruby on rails",
-		"gin", "echo", "fiber", "gorilla",
-
-		// DevOps
-		"ci", "cd", "cicd", "pipeline", "deployment", "monitoring", "logging",
-		"prometheus", "grafana", "loki", "jaeger", "zipkin",
-		"nagios", "datadog", "new relic",
-
-		// Network
-		"tcp", "udp", "http", "https", "dns", "dhcp", "ssl", "tls",
-		"vpn", "firewall", "load balancer", "proxy", "cdn",
-		"rest", "graphql", "grpc", "websocket", "api",
-
-		// Security
-		"authentication", "authorization", "jwt", "oauth", "saml", "ldap",
-		"encryption", "hashing", "ssl", "tls", "certificate",
-
-		// Methodologies
-		"agile", "scrum", "kanban", "devops", "sre", "tdr", "pair programming",
-		"code review", "testing", "unit test", "integration test",
-
-		// Skills
-		"orchestration", "containerization", "microservices", "monolith",
-		"scalability", "performance", "security", "reliability",
-		"troubleshooting", "debugging", "optimization", "refactoring",
-		"reviewing", "mentoring", "documentation",
-
-		// Messaging & event streaming
-		"kafka", "rabbitmq", "nats", "activemq", "sqs", "sns", "event bus",
-
-		// Operating Systems
-		"linux", "unix", "windows", "macos", "ubuntu", "centos", "debian",
-		"fedora", "rhel", "arch",
-	}
 }

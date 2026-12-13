@@ -34,14 +34,15 @@ func NewService(repo *repository.SQLiteRepository, sqlRepo *repository.SQLReposi
 }
 
 // ExtractKeywords extracts keywords from text
+
 func (s *Service) ExtractKeywords(text string) ([]string, error) {
-	keywords := s.extractor.ExtractTechnicalKeywords(text)
+	keywords := s.extractor.ExtractTechnicalKeywords(text, s.dbSkillNames())
 	return keywords, nil
 }
 
 // ExtractAndStandardizeKeywords extracts keywords and tries to map them to standardized skills
 func (s *Service) ExtractAndStandardizeKeywords(text string) ([]models.StandardizedSkill, error) {
-	keywords := s.extractor.ExtractTechnicalKeywords(text)
+	keywords := s.extractor.ExtractTechnicalKeywords(text, s.dbSkillNames())
 
 	// For now, just return as standardized skills with empty skill info
 	// This will be enhanced when we have the SQL repository connected
@@ -365,7 +366,7 @@ func (s *Service) ProcessJobOffer(profileID int, jobOffer *models.JobOffer) (*mo
 	}
 
 	// Extract keywords from job offer
-	keywords := s.extractor.ExtractTechnicalKeywords(jobOffer.Description + " " + jobOffer.Requirements)
+	keywords := s.extractor.ExtractTechnicalKeywords(jobOffer.Description+" "+jobOffer.Requirements, s.dbSkillNames())
 
 	// Save keywords
 	if err := s.repo.SaveKeywords(jobOffer.ID, keywords); err != nil {
@@ -703,6 +704,23 @@ func (s *Service) ExportResume(req *models.ExportRequest) (*models.ExportRespons
 		ProfileID: req.ProfileID,
 		Content:   builder.String(),
 	}, nil
+}
+
+// dbSkillNames returns all skill names from the SQL dictionary.
+// Returns an empty slice when no SQL repository is configured.
+func (s *Service) dbSkillNames() []string {
+	skills, err := s.GetAllSkills()
+	if err != nil {
+		return nil
+	}
+
+	names := make([]string, len(skills))
+
+	for i, skill := range skills {
+		names[i] = skill.Name
+	}
+
+	return names
 }
 
 // writeExperienceSection writes the EXPERIENCE section.
