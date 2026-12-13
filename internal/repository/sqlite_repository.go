@@ -476,7 +476,6 @@ func (r *SQLiteRepository) GetProfile(id int) (*models.Profile, error) {
 	}
 
 	err = rows.Err()
-
 	if err != nil {
 		return nil, fmt.Errorf("failed to iterate projects: %w", err)
 	}

@@ -18,11 +18,11 @@ Implemented per `tasks/001`–`006` with TDD (tests written first, then code).
   persist) split into `renderDocument`/`renderDocx`/`renderHTMLDoc`/
   `attachProfilePicture`.
 - `internal/api/handlers.go` — `GET/POST /api/templates`, `DELETE
-  /api/templates/{id}`, `GET/POST /api/profile/picture`, `GET /api/resumes`,
+/api/templates/{id}`, `GET/POST /api/profile/picture`, `GET /api/resumes`,
   `GET /api/resumes/{id}/download`; `POST /api/resume/generate` now returns a
   file download when `template_id`/`format` is set (legacy text otherwise).
 - `cmd/traverser-la-rue/main.go` — storage dirs wired from `SQLITE_PATH` dir
-  + `output/`.
+  - `output/`.
 
 ## Frontend (React)
 

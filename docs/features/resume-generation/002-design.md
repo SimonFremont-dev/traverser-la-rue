@@ -60,16 +60,16 @@ PostgreSQL; binaries → filesystem with paths in SQLite.
 Conventions: JSON, `snake_case`, plain-text error bodies, `204` on delete,
 multipart only for uploads.
 
-| Method | Path | Request | Response |
-|---|---|---|---|
-| GET | `/api/templates` | — | `{ templates: Template[] }` |
-| POST | `/api/templates` | multipart: `file` (.docx), `name` | `Template` (201) |
-| DELETE | `/api/templates/{id}` | — | 204 |
-| GET | `/api/profile/picture` | — | image bytes |
-| POST | `/api/profile/picture` | multipart: `picture` (image, ≤5 MB) | `{ url }` (201) |
-| POST | `/api/resume/generate` | `{ profile_id, template_id?, keywords?, format? }` | `.docx`/`html` file download |
-| GET | `/api/resumes` | — | `Resume[]` |
-| GET | `/api/resumes/{id}/download` | — | file bytes |
+| Method | Path                         | Request                                            | Response                     |
+| ------ | ---------------------------- | -------------------------------------------------- | ---------------------------- |
+| GET    | `/api/templates`             | —                                                  | `{ templates: Template[] }`  |
+| POST   | `/api/templates`             | multipart: `file` (.docx), `name`                  | `Template` (201)             |
+| DELETE | `/api/templates/{id}`        | —                                                  | 204                          |
+| GET    | `/api/profile/picture`       | —                                                  | image bytes                  |
+| POST   | `/api/profile/picture`       | multipart: `picture` (image, ≤5 MB)                | `{ url }` (201)              |
+| POST   | `/api/resume/generate`       | `{ profile_id, template_id?, keywords?, format? }` | `.docx`/`html` file download |
+| GET    | `/api/resumes`               | —                                                  | `Resume[]`                   |
+| GET    | `/api/resumes/{id}/download` | —                                                  | file bytes                   |
 
 `Template`: `{ id, name, format, filename, tag_count, created_at }`.
 `Resume` (existing model, extended use): `{ id, profile_id, job_offer_id?, content, format, filename, created_at }`.

@@ -17,6 +17,7 @@ Add the possibility to add a picture to the resume.
 ## Exported data
 
 The data exported into the resume's fields are:
+
 - user personal data (email, phone, name, picture)
 - experiences with their dates, companies, description and skills.
 - education with the Degree, field, description and skills
