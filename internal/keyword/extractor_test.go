@@ -109,3 +109,21 @@ func TestMatchThreshold90Percent(t *testing.T) {
 		t.Error("docker should match docker")
 	}
 }
+
+func TestExtractTechnicalKeywordsCaseInsensitive(t *testing.T) {
+	e := NewExtractor(map[string][]string{})
+	// DB skill names have mixed case ("Go", "Docker"), offer text is lowercased
+	skills := []string{"Go", "Docker", "Kafka"}
+	kws := e.ExtractTechnicalKeywords("we use go and DOCKER and kafka", skills)
+	want := map[string]bool{"Go": false, "Docker": false, "Kafka": false}
+	for _, kw := range kws {
+		if _, ok := want[kw]; ok {
+			want[kw] = true
+		}
+	}
+	for kw, found := range want {
+		if !found {
+			t.Errorf("expected %q in extracted keywords, got %v", kw, kws)
+		}
+	}
+}

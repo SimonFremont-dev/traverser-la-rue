@@ -73,12 +73,12 @@ func (e *Extractor) ExtractTechnicalKeywords(text string, skillNames []string) [
 
 	for _, word := range words {
 		for _, techKeyword := range skillNames {
-			if seen[techKeyword] {
+			if seen[strings.ToLower(techKeyword)] {
 				continue
 			}
 
-			if levenshteinSimilarity(word, techKeyword) >= matchThreshold {
-				seen[techKeyword] = true
+			if levenshteinSimilarity(word, strings.ToLower(techKeyword)) >= matchThreshold {
+				seen[strings.ToLower(techKeyword)] = true
 
 				technical = append(technical, techKeyword)
 
