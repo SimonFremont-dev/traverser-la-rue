@@ -9,6 +9,7 @@ required information.
 ## Improvement 1: Global Match Percentage
 
 ### Data flow
+
 ```
 JobOfferPanel receives: keywords[], deactivated:Set, matchResult
   -> compute: totalActive = keywords.filter(k => !deactivated.has(k.toLowerCase())).length
@@ -18,6 +19,7 @@ JobOfferPanel receives: keywords[], deactivated:Set, matchResult
 ```
 
 ### Changes
+
 - **JobOfferPanel.tsx**: Add a match percentage display above the detected
   skills list, shown only when `keywords.length > 0 && matchResult !== null`.
 - **matching.ts**: Add a pure helper `computeMatchPercentage(matched: string[], totalActive: number): number`.
@@ -26,6 +28,7 @@ JobOfferPanel receives: keywords[], deactivated:Set, matchResult
 ## Improvement 2: Unified Add Section
 
 ### Data flow
+
 ```
 MainPanel "Add" section
   -> useState<EntityKind>("experience") for selected type
@@ -34,6 +37,7 @@ MainPanel "Add" section
 ```
 
 ### Changes
+
 - **MainPanel.tsx**: Replace the `<div className="add-forms">` containing all
   three forms with a single section containing a `<select>` dropdown and the
   conditionally-rendered form. The three form components stay as-is but are
@@ -42,6 +46,7 @@ MainPanel "Add" section
 ## Improvement 3: Per-Experience Score & Auto-Check
 
 ### Scoring logic
+
 For each experience, compute what fraction of the active offer keywords are
 covered by that experience's linked skills:
 
@@ -59,6 +64,7 @@ keywords that matched ANY skill in the profile, we need to check which of
 those matched keywords correspond to skills on this specific experience.
 
 Corrected:
+
 ```
 experienceScore(exp, activeKeywords, matchedKeywords) =
   expSkillNames = exp.skills.map(s => s.name.toLowerCase())
@@ -71,6 +77,7 @@ experienceScore(exp, activeKeywords, matchedKeywords) =
 ```
 
 ### Auto-check logic
+
 After `runMatch` completes and `matchResult` is set, iterate over all
 experiences. For each with score > 50% and `include_in_export === false`,
 call `api.updateExperience(profile.id, exp.id, { include_in_export: true })`.
@@ -80,6 +87,7 @@ to avoid infinite loops (only auto-check when score > 50% AND not already
 included).
 
 ### Changes
+
 - **matching.ts**: Add `computeExperienceScore(experience, activeKeywords): number`.
 - **MainPanel.tsx**: `ItemCard` receives the computed score as a prop and
   displays it as a badge. Only for `kind === "experience"`.
@@ -89,14 +97,14 @@ included).
 
 ## File Impact Summary
 
-| File | Change |
-|------|--------|
-| `web/src/matching.ts` | Add `computeMatchPercentage`, `computeExperienceScore` |
-| `web/src/matching.test.ts` | Tests for new helpers |
-| `web/src/components/JobOfferPanel.tsx` | Show global match % |
-| `web/src/components/JobOfferPanel.test.tsx` | Test match % display |
-| `web/src/components/MainPanel.tsx` | Unified Add section, per-exp score badge |
-| `web/src/components/MainPanel.test.tsx` | Tests for unified add, score badge |
-| `web/src/App.tsx` | Auto-check useEffect for >=50% experiences |
-| `web/src/App.test.tsx` | Test auto-check behavior |
-| `web/src/styles.css` | Styles for %, badge, unified add |
+| File                                        | Change                                                 |
+| ------------------------------------------- | ------------------------------------------------------ |
+| `web/src/matching.ts`                       | Add `computeMatchPercentage`, `computeExperienceScore` |
+| `web/src/matching.test.ts`                  | Tests for new helpers                                  |
+| `web/src/components/JobOfferPanel.tsx`      | Show global match %                                    |
+| `web/src/components/JobOfferPanel.test.tsx` | Test match % display                                   |
+| `web/src/components/MainPanel.tsx`          | Unified Add section, per-exp score badge               |
+| `web/src/components/MainPanel.test.tsx`     | Tests for unified add, score badge                     |
+| `web/src/App.tsx`                           | Auto-check useEffect for >=50% experiences             |
+| `web/src/App.test.tsx`                      | Test auto-check behavior                               |
+| `web/src/styles.css`                        | Styles for %, badge, unified add                       |

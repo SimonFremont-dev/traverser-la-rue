@@ -3,10 +3,12 @@
 **Type**: sequential (depends on task 001)
 
 ## What
+
 Display a match percentage in the Job Offer panel when keywords are loaded
 and matched.
 
 ## Implementation
+
 - In `JobOfferPanel.tsx`, when `keywords.length > 0 && matchResult !== null`,
   compute `totalActive = keywords.filter(k => !deactivated.has(k.toLowerCase())).length`
   and `percentage = computeMatchPercentage(matchResult.matched, totalActive)`.
@@ -14,6 +16,7 @@ and matched.
 - Place it above the "Detected Skills" heading.
 
 ## Tests (in `JobOfferPanel.test.tsx`)
+
 - Renders percentage when keywords + matchResult present
 - Shows correct percentage (e.g., 2 matched of 4 = 50%)
 - Hidden when no keywords
@@ -21,6 +24,7 @@ and matched.
 - Updates when deactivated changes (reactive)
 
 ## Files
+
 - `web/src/components/JobOfferPanel.tsx`
 - `web/src/components/JobOfferPanel.test.tsx`
 - `web/src/styles.css` (add `.match-percentage` style)

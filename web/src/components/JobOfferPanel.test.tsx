@@ -160,7 +160,10 @@ test("shows match percentage when keywords and matchResult are present", () => {
     matched: ["Go", "Docker"],
     unmatched: ["Kubernetes", "COBOL"],
   };
-  renderPanel({ keywords: ["Go", "Docker", "Kubernetes", "COBOL"], matchResult });
+  renderPanel({
+    keywords: ["Go", "Docker", "Kubernetes", "COBOL"],
+    matchResult,
+  });
   expect(screen.getByText(/match: 50% \(2\/4\)/i)).toBeTruthy();
 });
 

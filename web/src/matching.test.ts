@@ -81,9 +81,7 @@ test("computeExperienceScore matches bidirectional substring", () => {
 });
 
 test("computeExperienceScore returns 100 when all keywords covered", () => {
-  expect(
-    computeExperienceScore(["Go", "Docker"], ["go", "docker"]),
-  ).toBe(100);
+  expect(computeExperienceScore(["Go", "Docker"], ["go", "docker"])).toBe(100);
 });
 
 test("computeExperienceScore returns 0 when no keywords match", () => {

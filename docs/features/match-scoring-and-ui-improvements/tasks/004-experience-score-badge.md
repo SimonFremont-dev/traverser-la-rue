@@ -3,9 +3,11 @@
 **Type**: sequential (depends on task 001; same file as 003)
 
 ## What
+
 Show a match score badge on each experience card when an offer is loaded.
 
 ## Implementation
+
 - In `MainPanel.tsx`, `ItemCard` receives a new optional prop `score?: number`
   (only passed for `kind === "experience"` when `matchResult` is present).
 - Compute the score in the parent: for each experience item,
@@ -22,12 +24,14 @@ Show a match score badge on each experience card when an offer is loaded.
   `<span className={`score-badge${score > 75 ? " high" : score >= 50 ? " medium" : ""}`}>{score}% match</span>`
 
 ## Tests (in `MainPanel.test.tsx`)
+
 - Score badge shown on experience cards when score provided
 - Badge not shown on education/project cards
 - Badge not shown when no score (no offer loaded)
 - CSS class varies by score range
 
 ## Files
+
 - `web/src/App.tsx` (compute and pass experienceScores)
 - `web/src/components/MainPanel.tsx` (accept and render score badge)
 - `web/src/components/MainPanel.test.tsx`

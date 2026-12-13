@@ -97,7 +97,8 @@ export function JobOfferPanel({
 
       {matchPercentage !== null && (
         <div className="match-percentage">
-          Match: {matchPercentage}% ({matchResult!.matched.length}/{totalActive})
+          Match: {matchPercentage}% ({matchResult!.matched.length}/{totalActive}
+          )
         </div>
       )}
 

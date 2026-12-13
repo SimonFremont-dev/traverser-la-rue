@@ -345,7 +345,10 @@ test("submitting education form via unified add calls onAddItem with education k
 
 test("experience card shows score badge when experienceScores provided", () => {
   const scores = new Map<number, number>([[10, 80]]);
-  renderPanel({ experienceScores: scores, matchResult: { matched: ["Go"], unmatched: [] } });
+  renderPanel({
+    experienceScores: scores,
+    matchResult: { matched: ["Go"], unmatched: [] },
+  });
   expect(screen.getByText(/80% match/i)).toBeTruthy();
   const badge = screen.getByText(/80% match/i);
   expect(badge.className).toContain("high");
@@ -353,7 +356,10 @@ test("experience card shows score badge when experienceScores provided", () => {
 
 test("score badge not shown on education or project cards", () => {
   const scores = new Map<number, number>([[10, 80]]);
-  renderPanel({ experienceScores: scores, matchResult: { matched: ["Go"], unmatched: [] } });
+  renderPanel({
+    experienceScores: scores,
+    matchResult: { matched: ["Go"], unmatched: [] },
+  });
   const badges = screen.getAllByText(/% match/i);
   expect(badges).toHaveLength(1);
 });
@@ -365,7 +371,10 @@ test("score badge not shown when no experienceScores", () => {
 
 test("score badge uses high class for >=50%", () => {
   const scores = new Map<number, number>([[10, 60]]);
-  renderPanel({ experienceScores: scores, matchResult: { matched: ["Go"], unmatched: [] } });
+  renderPanel({
+    experienceScores: scores,
+    matchResult: { matched: ["Go"], unmatched: [] },
+  });
   const badge = screen.getByText(/60% match/i);
   expect(badge.className).toContain("high");
 });

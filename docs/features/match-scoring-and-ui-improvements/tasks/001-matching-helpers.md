@@ -3,6 +3,7 @@
 **Type**: sequential (foundation for all other tasks)
 
 ## What
+
 Add pure helper functions to `web/src/matching.ts`:
 
 1. `computeMatchPercentage(matched: string[], totalActive: number): number`
@@ -15,6 +16,7 @@ Add pure helper functions to `web/src/matching.ts`:
    - Returns `round(matchedCount / activeKeywords.length * 100)` or `0`.
 
 ## Tests (write first in `web/src/matching.test.ts`)
+
 - `computeMatchPercentage([], 0)` → 0
 - `computeMatchPercentage(["a","b"], 4)` → 50
 - `computeMatchPercentage(["a","b","c","d"], 4)` → 100
@@ -23,5 +25,6 @@ Add pure helper functions to `web/src/matching.ts`:
 - `computeExperienceScore(["React"], [])` → 0
 
 ## Files
+
 - `web/src/matching.ts`
 - `web/src/matching.test.ts`

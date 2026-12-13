@@ -71,8 +71,7 @@ function isSkillMatched(
 }
 
 function ScoreBadge({ score }: { score: number }) {
-  const cls =
-    score >= 50 ? "score-badge high" : "score-badge";
+  const cls = score >= 50 ? "score-badge high" : "score-badge";
   return <span className={cls}>{score}% match</span>;
 }
 
@@ -568,7 +567,9 @@ export function MainPanel({
             <option value="project">Project</option>
           </select>
         </div>
-        {addType === "experience" && <AddExperienceForm onAddItem={onAddItem} />}
+        {addType === "experience" && (
+          <AddExperienceForm onAddItem={onAddItem} />
+        )}
         {addType === "education" && <AddEducationForm onAddItem={onAddItem} />}
         {addType === "project" && <AddProjectForm onAddItem={onAddItem} />}
       </div>

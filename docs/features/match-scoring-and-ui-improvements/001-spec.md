@@ -18,11 +18,13 @@ Three related improvements to the job-offer matching experience:
 ## User Stories
 
 ### US1 — Global match percentage
+
 - As a user, after loading a job offer, I see a match percentage displayed
   prominently in the Job Offer panel (e.g. "80% — 8/10 skills matched").
 - As a user, the percentage updates when I deactivate/reactivate keywords.
 
 ### US2 — Unified Add section
+
 - As a user, instead of three separate add forms at the bottom of the main
   panel, I see one "Add" section with a type selector (Experience / Education
   / Project).
@@ -30,6 +32,7 @@ Three related improvements to the job-offer matching experience:
 - As a user, the default selected type is "Experience".
 
 ### US3 — Per-experience score & auto-select
+
 - As a user, each experience card in the main panel displays a match score
   (percentage of offer keywords matched by that experience's skills).
 - As a user, when an experience's match score is > 50%, its export checkbox
@@ -41,6 +44,7 @@ Three related improvements to the job-offer matching experience:
 ## Acceptance Criteria
 
 ### Global match percentage
+
 - [ ] When keywords are loaded and matched, a percentage is shown in the
       Job Offer panel header area (e.g. "Match: 80% (8/10)")
 - [ ] The percentage is computed as matched / total_active_keywords * 100
@@ -48,6 +52,7 @@ Three related improvements to the job-offer matching experience:
 - [ ] Hidden when no offer is loaded
 
 ### Unified Add section
+
 - [ ] The three separate add forms are replaced by one "Add" section
 - [ ] A dropdown/select lets the user choose Experience, Education, or Project
 - [ ] The correct form fields render based on the selected type
@@ -55,6 +60,7 @@ Three related improvements to the job-offer matching experience:
 - [ ] All existing add functionality is preserved
 
 ### Per-experience score & auto-check
+
 - [ ] Each experience card shows a match percentage badge when an offer is
       loaded (e.g. "60% match")
 - [ ] The score is computed per-experience: (offer keywords matched by that
