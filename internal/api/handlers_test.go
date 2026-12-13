@@ -635,7 +635,7 @@ func createTestProfileSvc(t *testing.T, svc *service.Service) *models.Profile {
 func uploadTestTemplate(t *testing.T, r *mux.Router) models.Template {
 	t.Helper()
 
-	body, ct := multipartBody(t, "file", "cv.docx", minimalDocx(t, "{{name}} {{skills}}"), map[string]string{"name": "CV"})
+	body, ct := multipartBody(t, "file", "cv.docx", minimalDocx(t, "{{name}} {{email}}"), map[string]string{"name": "CV"})
 	rec := doMultipart(t, r, "POST", "/api/templates", body, ct)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("upload template: expected 201, got %d: %s", rec.Code, rec.Body.String())

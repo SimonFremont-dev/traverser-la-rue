@@ -164,12 +164,11 @@ func replaceScalarTags(body string, data Data) string {
 	return body
 }
 
-// replaceStructuralTags replaces the placeholder tags with generated XML.
-// Skills are inline (runs inside the existing paragraph); experience,
-// education and projects are block-level (full paragraphs), so they replace
-// the entire enclosing <w:p> to avoid invalid <w:p> inside <w:p> nesting.
+// replaceStructuralTags replaces the block-level placeholder tags with
+// generated XML. Each replaces the entire enclosing <w:p> to avoid invalid
+// <w:p> inside <w:p> nesting. Skills appear within each section, not as a
+// standalone top-level block.
 func replaceStructuralTags(body string, data Data) string {
-	body = replaceRun(body, "{{skills}}", skillsRuns(data.Skills))
 	body = replaceParagraph(body, "{{experience}}", sectionsXML(data.Experience))
 	body = replaceParagraph(body, "{{education}}", sectionsXML(data.Education))
 	body = replaceParagraph(body, "{{projects}}", sectionsXML(data.Projects))
@@ -202,7 +201,7 @@ func replaceParagraph(doc, tag, replacement string) string {
 
 // replaceRun replaces the first run containing tag with replacement XML. Any
 // other text in the same run is kept ahead of the replacement, so a run holding
-// several tags (e.g. "{{name}} {{skills}}") keeps its remaining content.
+// several tags (e.g. "{{name}} {{family_name}}") keeps its remaining content.
 // If no run contains the tag, the document is returned unchanged.
 func replaceRun(doc, tag, replacement string) string {
 	loc := runRe.FindStringIndex(doc)
@@ -407,7 +406,6 @@ const htmlTemplate = `<!DOCTYPE html>
 <body>
 <h1>{{.Name}} {{.FamilyName}}</h1>
 <p class="muted">{{.Email}}{{if .Phone}} - {{.Phone}}{{end}}</p>
-{{if .Skills}}<section><h2>Skills</h2><p>{{skillsHTML .Skills}}</p></section>{{end}}
 {{if .Experience}}<section><h2>Experience</h2>
 {{range .Experience}}<h3>{{.Title}}{{if .Subtitle}} - {{.Subtitle}}{{end}}</h3>
 {{if .Dates}}<p class="muted">{{.Dates}}</p>{{end}}

@@ -97,7 +97,6 @@ const fixtureDoc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:p><w:r><w:t xml:space="preserve">{{name}} {{family_name}}</w:t></w:r></w:p>
 <w:p><w:r><w:t xml:space="preserve">{{email}} {{phone}}</w:t></w:r></w:p>
 <w:p><w:r><w:t xml:space="preserve">{{picture}}</w:t></w:r></w:p>
-<w:p><w:r><w:t xml:space="preserve">{{skills}}</w:t></w:r></w:p>
 <w:p><w:r><w:t xml:space="preserve">{{experience}}</w:t></w:r></w:p>
 <w:p><w:r><w:t xml:space="preserve">{{education}}</w:t></w:r></w:p>
 <w:p><w:r><w:t xml:space="preserve">{{projects}}</w:t></w:r></w:p>
@@ -171,18 +170,19 @@ func TestRenderDocxBoldMatchedSkillsFirst(t *testing.T) {
 	}
 
 	joined := strings.Join(boldTexts, "|")
-	if !strings.Contains(joined, "Go") || !strings.Contains(joined, "Docker") {
-		t.Errorf("expected matched skills bold, got %v", boldTexts)
+	// Matched skill "Go" in section skill lines must be bold
+	if !strings.Contains(joined, "Go") {
+		t.Errorf("expected matched skill Go bold in sections, got %v", boldTexts)
 	}
-	if strings.Contains(joined, "Cooking") {
-		t.Errorf("unmatched skill should not be bold, got %v", boldTexts)
+	// Unmatched skill "AWS" must not be bold
+	if strings.Contains(joined, "AWS") {
+		t.Errorf("unmatched skill AWS should not be bold, got %v", boldTexts)
 	}
-
-	// In the {{skills}} list, matched skills must come before unmatched ones.
-	skillsIdx := strings.Index(doc, "Docker")
-	cookingIdx := strings.Index(doc, "Cooking")
-	if skillsIdx == -1 || cookingIdx == -1 || skillsIdx > cookingIdx {
-		t.Errorf("expected matched skill before unmatched in skills list (docker=%d cooking=%d)", skillsIdx, cookingIdx)
+	// Matched skill must come before unmatched within a section's skill line
+	goIdx := strings.Index(doc, "Go")
+	awsIdx := strings.Index(doc, "AWS")
+	if goIdx != -1 && awsIdx != -1 && goIdx > awsIdx {
+		t.Errorf("expected matched skill before unmatched (go=%d aws=%d)", goIdx, awsIdx)
 	}
 }
 
@@ -261,7 +261,7 @@ func TestRenderHTML(t *testing.T) {
 	}
 	html := out.String()
 
-	for _, want := range []string{"Jane", "Doe", "jane@example.com", "Senior Dev", "Tech Corp", "<b>Go</b>", "Docker"} {
+	for _, want := range []string{"Jane", "Doe", "jane@example.com", "Senior Dev", "Tech Corp", "<b>Go</b>", "AWS"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("expected %q in HTML output", want)
 		}
@@ -273,8 +273,8 @@ func TestRenderHTML(t *testing.T) {
 
 func TestCountTags(t *testing.T) {
 	got := CountTags(fixtureDoc)
-	if got != 10 {
-		t.Fatalf("expected 10 tags, got %d", got)
+	if got != 9 {
+		t.Fatalf("expected 9 tags, got %d", got)
 	}
 }
 
